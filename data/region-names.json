@@ -1,0 +1,12 @@
+[
+  { "file": "蒙德.json",     "id": "mondstadt",   "name": "蒙德" },
+  { "file": "璃月.json",     "id": "liyue",       "name": "璃月" },
+  { "file": "稻妻.json",     "id": "inazuma",     "name": "稻妻" },
+  { "file": "须弥.json",     "id": "sumeru",      "name": "须弥" },
+  { "file": "枫丹.json",     "id": "fontaine",    "name": "枫丹" },
+  { "file": "纳塔.json",     "id": "natlan",      "name": "纳塔" },
+  { "file": "至冬.json",     "id": "snezhnaya",   "name": "至冬" },
+  { "file": "雪山.json",     "id": "dragonspine", "name": "雪山" },
+  { "file": "沉玉谷.json",   "id": "qinlet",      "name": "沉玉谷" },
+  { "file": "挪德卡莱.json", "id": "nodkrai",     "name": "挪德卡莱" }
+]

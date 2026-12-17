@@ -1,0 +1,1842 @@
+﻿<includeonly>
+<script src="https://wiki.biligame.com/tools/MediaWiki:Vue3-global.js?action=raw&ctype=text/javascript"></script>
+<script src="https://wiki.biligame.com/tools/MediaWiki:Leaflet.js?action=raw&ctype=text/javascript"></script>
+<script src="https://wiki.biligame.com/tools/MediaWiki:RBush.js?action=raw&ctype=text/javascript"></script>
+<script src="https://wiki.biligame.com/tools/MediaWiki:Leaflet-markers-canvas.js?action=raw&ctype=text/javascript&t=1"></script>
+<script src="https://wiki.biligame.com/tools/MediaWiki:Leaflet-geoman.js?action=raw&ctype=text/javascript"></script>
+<script src="https://wiki.biligame.com/tools/MediaWiki:Proj4.js?action=raw&ctype=text/javascript"></script>
+<script src="https://wiki.biligame.com/tools/MediaWiki:Proj4leaflet.min.js?action=raw&ctype=text/javascript"></script>
+<link rel="stylesheet" href="https://wiki.biligame.com/tools/MediaWiki:Leaflet.css?action=raw&ctype=text/css" />
+<link rel="stylesheet" href="https://wiki.biligame.com/tools/MediaWiki:Leaflet-geoman.css?action=raw&ctype=text/css" />
+<script>
+
+
+console.log(111)
+
+
+var originalTypeJson = [];
+var pointsData = {};
+var mapPackage;
+var generalFun;
+var areasData;
+var markEmbedType, embedWidth, embedHeight, embedMapcenter, embedCenter, embedIcon, embedText, usePresetIconStyle;
+if (typeof mw != "undefined") {
+	markEmbedType = "<!--{$markType}-->" == "" ? undefined : "<!--{$markType}-->";
+	embedWidth = "<!--{$width}-->" == "" ? undefined : "<!--{$width}-->";
+	embedHeight = "<!--{$height}-->" == "" ? undefined : "<!--{$height}-->";
+	embedMapcenter = "<!--{$mapcenter}-->" == "" ? undefined : "<!--{$mapcenter}-->";
+	embedCenter = "<!--{$center}-->" == "" ? undefined : "<!--{$center}-->";
+	embedIcon = "<!--{$icon}-->" == "" ? undefined : "<!--{$icon}-->";
+	embedText = "<!--{$text}-->" == "" ? undefined : "<!--{$text}-->";
+	usePresetIconStyle = "<!--{$isNotInExtension}-->" == "" ? undefined : "<!--{$isNotInExtension}-->";
+}
+
+
+
+
+var getDataFun = {
+	// 嵌入地图数据
+	getPointDataEmbed: function (callBcak) {
+		if (embedCenter) {
+			callBcak();
+		} else {
+			new mw.Api()
+				.get({
+					action: "query",
+					titles: `${mapData.dataPrefix}/type/${markEmbedType}/json`,
+					prop: "revisions",
+					rvprop: "content",
+					format: "json",
+				})
+				.done(function (data) {
+					// 处理返回的数据
+					let pages = data.query.pages;
+					console.log(pages);
+					if (pages[-1]) {
+						console.log(`缺少该嵌入地图数据页面 /${mapData.dataPrefix}/type/${markEmbedType}/json`);
+						return;
+					}
+					let pageData = {};
+					try {
+						pageData[markEmbedType] = JSON.parse(Object.values(pages)[0].revisions[0]["*"]);
+						pointsData = pageData;
+						callBcak();
+					} catch (e) {
+						console.log(`该嵌入地图数据非JSON格式`);
+					}
+				})
+				.fail(function (error) {
+					console.error("嵌入地图数据获取失败：", error);
+				});
+		}
+	},
+	// 获取点位数据
+	getPointData: function (list, callBcak) {
+		if (typeof mw == "undefined") return;
+		let $this = mapPackage;
+		let promises = list.map(function (page) {
+			return new Promise(function (resolve, reject) {
+				$.ajax({
+					url: `/${$this.wikiData._wgGameName}/${mapData.dataPrefix}/${page}`,
+					success: function (data) {
+						data = $(data)
+							.find("#mapPointData")
+							.text()
+							.replace(/:Data:[\s\S]{0,30}\/json/g, ":[]");
+						data = new Function("return " + (data || "{}"))();
+						$.extend(pointsData, data);
+						resolve(data);
+					},
+					error: function (jqXHR, textStatus, errorThrown) {
+						reject(errorThrown);
+					},
+				});
+			});
+		});
+
+		Promise.all(promises)
+			.then(function (results) {
+				console.log("所有点位数据请求已完成");
+				console.log(pointsData);
+				callBcak();
+			})
+			.catch(function (error) {
+				console.error("有点位数据请求失败：", error);
+			});
+	},
+
+	// 获取点位种类数据
+	getCategoryData: function () {
+		if (typeof mw == "undefined") return;
+		var categoryDataJson = $("#categoryData").text().trim();
+		categoryDataJson = JSON.parse(categoryDataJson);
+		originalTypeJson = categoryDataJson;
+	},
+	// 获取区域数据
+	getAreaData: function () {
+		if (typeof mw != "undefined") {
+			var areaDataJson = $("#mapAreaData").text().trim();
+			areaDataJson = JSON.parse(areaDataJson);
+			areasData = areaDataJson;
+		}
+		$.each(areasData, function (areaIndex, areaData) {
+			let nowData = areaData.geojson?.features[0].geometry.coordinates[0];
+			if (!nowData) return true;
+			let newBox = [];
+			let version = areaData.geojson?.features[0].geometry?.version ? areaData.geojson?.features[0].geometry?.version : 3;
+			$.each(nowData, function (index, item) {
+				let newPoint = mapPackage.convertLatLng({ lng: item[0], lat: item[1] }, version);
+				newBox.push([newPoint.lng, newPoint.lat]);
+			});
+			areasData[areaIndex].geojson.features[0].geometry.coordinates[0] = newBox;
+		});
+	},
+};
+var initData = function () {
+	mapPackage = {
+		iconOpacity: 0.4,
+		layers: {},
+		pointIdBox: null,
+		baseMaps: null,
+		pointShadow: mapData?.pointShadow ? mapData.pointShadow : `https://patchwiki.biligame.com/images/tools/4/49/pte2v7izaozdwrz6blnyyr9suzfi38j.png`,
+		simpleCRS: new L.extend({}, L.CRS.Simple, {
+			// transformation: new L.Transformation(0.0625, 0, 0.0625, 0), // 调整比例的转换矩阵
+			transformation: new L.Transformation(0.0078125, 0, 0.0078125, 0), // 调整比例的转换矩阵
+		}),
+		nowCrs: "+proj=merc +a=6378206 +b=6356584.314245179 +lat_ts=0.0 +lon_0=0.0 +x_0=0 +y_0=0 +k=1.0 +units=m +nadgrids=@null +wktext	+no_defs",
+		WGS84: "WGS84",
+		baiduCRS: new L.Proj.CRS("EPSG:900913", "+proj=merc +a=6378206 +b=6356584.314245179 +lat_ts=0.0 +lon_0=0.0 +x_0=0 +y_0=0 +k=1.0 +units=m +nadgrids=@null +wktext	+no_defs", {
+			resolutions: (function () {
+				var level = 19,
+					res = [];
+				for (var i = 0; i < level; i++) {
+					res[i] = Math.pow(2, 18 - i);
+				}
+				return res;
+			})(),
+			origin: [0, 0],
+		}),
+		wikiData: {
+			// _userId:mw.config.get("wgUserName"),
+			// _wgGameName:mw.config.get("wgGameName"),
+			_userId: typeof mw == "object" ? mw.config.get("wgUserName") : "16083703",
+			_wgGameName: typeof mw == "object" ? mw.config.get("wgGameName") : "ys",
+		},
+		nowPoint: null,
+		init(vue) {
+			let $vue = vue;
+			let $this = this;
+			if (markEmbedType) {
+				if (embedHeight) {
+					$("#app").css({ height: embedHeight });
+				} else {
+					$("#app").css({ height: "calc(60vh - 50px)" });
+				}
+				if (embedWidth) $("#app").css({ width: embedWidth });
+				let newCategoryData = JSON.parse($("#categoryDataExtension").text());
+				originalTypeJson.data = originalTypeJson.data.concat(newCategoryData)
+			}
+			if (mapData?.mapBG) {
+				$("#map").css({ "background-color": mapData.mapBG });
+			}
+			if (mapData?.menuOn != null) {
+				$vue.mapSet.menuShow = mapData.menuOn;
+			}
+			map = L.map("map", {
+				crs: mapData?.crs ? mapData.crs : $this.simpleCRS,
+				center: mapData?.center ? mapData.center : [0, 0],
+				zoom: mapData?.zoom ? mapData.zoom : 4,
+				maxZoom: mapData?.maxZoom ? mapData.maxZoom : 8,
+				minZoom: mapData?.minZoom ? mapData.minZoom : 4,
+				noWrap: true,
+				maxBounds: mapData?.maxBounds
+					? mapData.maxBounds
+					: [
+							[-256 * 8, -256 * 8],
+							[256 * 8, 256 * 8],
+					  ],
+				attributionControl: false,
+				// maxBoundsViscosity: 1, // 当接近边界时，地图拖动速度减慢
+			});
+
+			// 插件优化图标图层
+			markersCanvas = new L.MarkersCanvas();
+			markersCanvas.addTo(map);
+			// 将图层控制器添加到地图
+
+			$this.baseMaps = mapPackage.setLayer(mapData.mapLayers);
+			if (markEmbedType) {
+				$("#map-set, #map-menu").css({ display: "none" });
+				if (embedMapcenter) {
+					map.setView(embedMapcenter.split(","));
+				}
+			} else {
+				if (mapData.layerControl == true ? true : false) {
+					// 图层
+					console.log($this.baseMaps);
+					L.control.layers($this.baseMaps, null, { collapsed: false }).addTo(map);
+					map.zoomControl.remove();
+					L.control.zoom({ position: "bottomright" }).addTo(map);
+				}
+			}
+			$vue.mapSet.layerOn = $vue.mapSet.defaultLayer;
+
+			// 处理缓存
+			$vue.getStorage();
+
+			// map.on("click", function (e) {
+			// 	// e.latlng 包含了点击点的坐标
+			// 	var clickedPoint = e.latlng;
+			// 	// console.log(e);
+			// 	// 如果你使用自定义 xy 坐标系，可以直接获得 x, y 值
+			// 	var x = clickedPoint.lng;
+			// 	var y = clickedPoint.lat;
+
+			// 	// 输出点击的 x, y 坐标
+			// 	var newPoint = mapPackage.convertLatLng2({ lng: x, lat: y });
+			// 	console.log(`老版：X：${newPoint.lng.toFixed(2)}，Y：${newPoint.lat.toFixed(2)}\n现在：X：${x}，Y：${y}`);
+			// });
+			// 获取当前图层
+			map.on("baselayerchange", function (e) {
+				$vue.mapSet.layerOn = e.name;
+				if ($vue.daDian.show) {
+					map.pm.disableDraw();
+				}
+				if ($vue.mapSet.pointLayer) {
+					$vue.reDrawLayer();
+				}
+			});
+		},
+		// 点位数据模板
+		pointTemplate(params) {
+			let newdata = {
+				markType: "",
+				title: "",
+				id: "",
+				point: {
+					lat: "",
+					lng: "",
+				},
+				uid: "",
+				layer: "",
+			};
+			$.each(params, function (index, item) {
+				newdata[index] = item;
+			});
+			return newdata;
+		},
+		// 构建点位样式
+		setPointIcon(iconUrl, shadow = false) {
+			let shadowUrl;
+			if (shadow) {
+				shadowUrl = mapPackage.pointShadow;
+				icon = L.icon({
+					iconUrl: shadowUrl,
+					iconSize: [29, 46],
+					iconAnchor: [15, 42],
+					popupAnchor: [-3, -76],
+					shadowUrl: iconUrl,
+					shadowSize: [29, 46],
+				});
+			} else {
+				icon = L.icon({
+					iconUrl,
+					iconSize: [29, 46],
+					iconAnchor: [15, 42],
+					popupAnchor: [-3, -76],
+				});
+			}
+			return icon;
+		},
+		// 自定义底图
+		_getTileXY: L.TileLayer.extend({
+			getTileUrl: function (coords) {
+				let y = -coords.y - 1;
+				let x = coords.x;
+				let z = coords.z;
+				let newUrl = this._url.tileUrl.replace("{y}", y).replace("{x}", x).replace("{z}", z);
+				let myBounds = this._url.myBounds ? this._url.myBounds : { x1: 4, x2: 4, y1: 4, y2: 4 }; // 顺序为左右上下
+				let refer = Math.ceil((1 << (coords.z - 1)) / 2);
+
+				coords = (function (coords) {
+					return -refer * (myBounds.x1 - 3) <= x && x < refer * (myBounds.x2 - 3) && -refer * (myBounds.y1 - 3) <= y && y < refer * (myBounds.y2 - 3);
+				})(coords);
+
+				// return coords ? newUrl : "https://patchwiki.biligame.com/resources/assets/images/logo/logo_ys.png";
+				return coords ? newUrl : "https://prod-patch-wiki.biligame.com/res/ys/map/tiles/default.png";
+			},
+		}),
+		// 构建底图数据
+		setLayer: function (mapDatas) {
+			let $this = this;
+			mapDatas.sort((a, b) => b.index - a.index);
+			let layerBox = {};
+			$.each(mapDatas, function (index, item) {
+				if (item.getTileUrl) {
+					let customLayer = L.TileLayer.extend({ getTileUrl: item.getTileUrl });
+					if (item.index == 0) {
+						layerBox[item.name] = new customLayer().addTo(map);
+					} else {
+						layerBox[item.name] = new customLayer();
+					}
+				} else {
+					if (item.index == 0) {
+						layerBox[item.name] = new $this._getTileXY(item.layerOption).addTo(map);
+					} else {
+						layerBox[item.name] = new $this._getTileXY(item.layerOption);
+					}
+				}
+			});
+			return layerBox;
+		},
+		// 获取当前时间
+		getTimes: function ame(params) {
+			const timestamp = new Date().getTime();
+			return { timestamp: timestamp };
+		},
+		// 坐标转换
+		convertLatLng: function (oldLatLng, version = 0, firstProjection = mapPackage.WGS84, secondProjection = mapPackage.nowCrs) {
+			if (version == 4) return oldLatLng;
+			var scaleFactor = 0.0004883406312203475;
+			var point = proj4(firstProjection, secondProjection, [oldLatLng.lng, oldLatLng.lat]);
+			var x = point[0] * scaleFactor;
+			var y = -point[1] * scaleFactor;
+			if (isNaN(x) || isNaN(y)) {
+				return oldLatLng;
+			}
+			return { lat: Math.round(y), lng: Math.round(x) };
+		},
+		convertLatLng2: function (oldLatLng, firstProjection = mapPackage.WGS84, secondProjection = mapPackage.nowCrs) {
+			var scaleFactor = 0.0004883406312203475;
+			var newLat = oldLatLng.lat / scaleFactor;
+			var newLng = oldLatLng.lng / scaleFactor;
+			var point = proj4(secondProjection, firstProjection, [newLat, newLng]);
+			var x = point[0];
+			var y = -point[1];
+			if (isNaN(x) || isNaN(y)) {
+				return oldLatLng;
+			}
+			return { lat: y, lng: x };
+		},
+
+		// 判断点位是否在多边形内
+		isMarkerInsidePolygon: function (marker, poly) {
+			var polyPoints = poly;
+			var x = marker.lng,
+				y = marker.lat;
+			var inside = false;
+			for (var i = 0, j = polyPoints.length - 1; i < polyPoints.length; j = i++) {
+				var xi = polyPoints[i][0],
+					yi = polyPoints[i][1];
+				var xj = polyPoints[j][0],
+					yj = polyPoints[j][1];
+
+				var intersect = yi > y != yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi;
+				if (intersect) inside = !inside;
+			}
+
+			return inside;
+		},
+
+		// 生成uid
+		generateUID: function () {
+			let uid = Number(Math.random().toString().substr(3, 3) + Date.now()).toString(36);
+			return uid;
+		},
+		// 点击显示坐标
+		showXY(e) {
+			var clickedPoint = e.latlng;
+			var x = clickedPoint.lng;
+			var y = clickedPoint.lat;
+			// var newPoint = mapPackage.convertLatLng2({ lng: x, lat: y });
+			// console.log(`老版：X：${newPoint.lng.toFixed(2)}，Y：${newPoint.lat.toFixed(2)}\n现在：X：${x}，Y：${y}`);
+			var popup = L.popup()
+				.setLatLng(e.latlng)
+				.setContent(`lat：${Math.fround(clickedPoint.lat)}  lng：${Math.fround(clickedPoint.lng)}`)
+				.openOn(map);
+		},
+		// 移动端点位详情
+		swipe: function () {
+			var self = $(this),
+				$children = $(this).find(".point-info-isPhone"),
+				cNum = $children.length;
+			var $target,
+				index = 0,
+				startY = 0,
+				diffY = 0;
+			self.on("touchstart", ".point-info-isPhone", function (event) {
+				if (event.targetTouches.length > 1) return true;
+				$target = $children.eq(0);
+				startY = event.targetTouches[0].pageY;
+			});
+			self.on("touchmove", ".point-info-isPhone", function (event) {
+				if (event.targetTouches.length > 1) return true;
+				diffY = startY - event.targetTouches[0].pageY;
+				var top = 10;
+				if (index == 0 && diffY > 0) {
+					top = 80 - diffY / 6;
+					if (top > 80) top = 80;
+					$target.css({
+						transition: "0s",
+						top: top + "%",
+					});
+					return false;
+				} else if (index == 1 && diffY < 0) {
+					top = -(diffY / 6);
+					if (top < 10) top = 10;
+					$target.css({
+						transition: "0s",
+						top: top + "%",
+					});
+					return false;
+				} else {
+					return false;
+				}
+			});
+			self.on("touchend", ".point-info-isPhone", function (event) {
+				if (event.targetTouches.length >= 1) return false;
+				var minY = 20;
+				var isSuccess = Math.abs(diffY) > minY;
+				if (index == 0 && diffY > 0) {
+					isSuccess ? index++ : 0;
+					$target.css({
+						transition: "1s",
+						top: isSuccess ? "10%" : "80%",
+					});
+					return false;
+				}
+				if (index == 1 && diffY < 0) {
+					isSuccess ? index-- : 0;
+					$target.css({
+						transition: "1s",
+						top: isSuccess ? "80%" : "10%",
+					});
+					return false;
+				}
+			});
+		},
+		// 获取点位详情
+		showMarkInfo() {
+			let that = this;
+			let pointId = JSON.parse(JSON.stringify(mapPackage.nowPoint.id));
+			let nowDom = $("#pointInfo");
+			nowDom.empty();
+			// let $btn = self.hasGeomanToolbar() ? $("<a href='javascript:mapModel.editPointPage()'></a>").css({
+			//     display: "inline-block",
+			//     cursor: "pointer",
+			//     position: "absolute",
+			//     right: "10px",
+			//     background: "#ffffff88"
+			// }).html("编辑") : "";
+			// nowDom.html($btn).append($iframe);
+			let $iframe = $('<iframe src="about:blank" width="100%" height="100%" frameborder="0">');
+			nowDom.append($iframe);
+			$.ajax({
+				url: `/${mapPackage.wikiData._wgGameName}/${mapData?.dataPrefixPoint ? mapData.dataPrefixPoint : mapData.dataPrefix}/point/` + pointId,
+				success: function (html) {
+					$iframe[0].contentWindow.document.write(mapPackage.reformatInfoPgae(html));
+				},
+				error: function (XMLHttpRequest, textStatus, errorThrown) {
+					nowDom.html("此标记暂时还无内容和讨论 <a href='javascript:mapPackage.createPointPage()'>点击创建</a>");
+				},
+			});
+		},
+		// 创建点位详情
+		createPointPage() {
+			let that = this;
+			var id = mapPackage.nowPoint.id;
+			var pointType = mapPackage.nowPoint.markType;
+			var Text = "欢迎在下方留言~";
+			var ChestText;
+
+			switch (pointType) {
+				case 41:
+				case 60:
+					ChestText = "华丽的宝箱";
+					break;
+				case 43:
+				case 61:
+					ChestText = "精致的宝箱";
+					break;
+				case 44:
+				case 62:
+					ChestText = "普通的宝箱";
+					break;
+				case 42:
+				case 63:
+					ChestText = "珍贵的宝箱";
+					break;
+				case 265:
+					ChestText = "奇馈宝箱";
+					break;
+				case 302:
+					ChestText = "水上的木盒子";
+					break;
+				case 310:
+					ChestText = "洞穴入口";
+					break;
+				case 1022:
+					ChestText = "摩拉宝箱";
+					break;
+				case 72:
+					ChestText = "挑战点";
+					break;
+			}
+			if (ChestText != undefined) Text = "{{宝箱\n|id=" + id + "\n|大区域=\n|小区域=\n|类型=" + ChestText + "\n|提示=\n|视频教程=\n|视频分P=\n|图纸名字=}}";
+			let pointPageUrl = `${mapData?.dataPrefixPoint ? mapData.dataPrefixPoint : mapData.dataPrefix}/point/${id}`;
+			new mw.Api()
+				.create(
+					pointPageUrl,
+					{
+						bot: 1,
+						minor: 1,
+						tags: "apiedit|autoedit|aboutmap",
+					},
+					Text
+				)
+				.then(function () {
+					new mw.Api().ajax(
+						{
+							action: "purge",
+							titles: pointPageUrl,
+						},
+						{
+							method: "post",
+						}
+					);
+					// self.markerWithInfo().push(id);
+					that.showMarkInfo(id);
+				})
+				.catch(function (e) {
+					if (e === "nocreate-missing") {
+						new mw.Api().ajax(
+							{
+								action: "purge",
+								titles: pointPageUrl,
+							},
+							{
+								method: "post",
+							}
+						);
+						// self.markerWithInfo().push(id);
+						that.showMarkInfo(id);
+					}
+				});
+		},
+		// 处理dom
+		reformatInfoPgae(html) {
+			var $html = $(html),
+				$div = $("<div>");
+			$html.find("a").attr("target", "_blank");
+			$html.appendTo($div);
+			return (
+				"<style>.wiki-header, #content > *, #bodyContent > * , .comments-title, .comment-time {display:none} #wikiToapp{display:none!important} .mw-body{min-height:auto!important}body{background:white!important;}</style>" +
+				$div.html() +
+				"<style>#bodyContent, #mw-content-text, #flowthread{display:block} #flowthread > .comment-replybox {position: fixed;padding:0;bottom:0;background:white;z-index:99;width: calc(100% - 26px);} .comment-body{padding:0!important} .comment-thread .comment-replybox{margin:0}.comment-body textarea{height: 36px!important; line-height: 26px; padding: 6px 10px; outline: none; background: #F0F0F0; border-radius: 51px; margin-bottom: 4px; color: black;}.comment-body textarea::-webkit-scrollbar { display: none; }.comment-toolbar{height: 36px; margin-bottom: 4px; width: 60px; padding: 0; margin-left: 10px;}.comment-submit{height: 36px; line-height: 0; width: 60px; border-radius: 51px; background: rgba(0,0,0,0.85);}.comment-avatar{margin:-1px 4px 0 0}.comment-avatar img,.comment-thread>div:not(:first-child) .comment-avatar img{width:20px;height:20px}.comment-post{padding:8px 0 4px 0}.comment-footer{padding-top:4px}</style>" +
+				"<style>#content > .comment-component{display:block;}.main-reply-box{display:none;}</style>"
+			);
+		},
+	};
+};
+let multilingualDefault = [
+	{ code: "zhCN", name: "简中", mBLanguage: "语言", mBPurge: "刷新", mBFullscreen: "网页全屏", mBCFull: "取消全屏", mBHide: "全隐藏", mTList: "点位列表", mTMes: "点位信息", mTMyark: "我的标记", mTConsole: "控制台", wikiSave: "保存数据至Wiki", wikiLoad: "从wiki同步数据", listC: "全选", listCl: "全消", pointC: "标记", pointAC: "全部标记", pointCl: "取消", pointACl: "全部取消" },
+	{ code: "zhTW", name: "繁中", mBLanguage: "語言", mBPurge: "刷新", mBFullscreen: "網頁全屏", mBCFull: "取消全屏", mBHide: "全隱藏", mTList: "點位列表", mTMes: "點位信息", mTMyark: "我的標記", mTConsole: "控制台", wikiSave: "保存數據至Wiki", wikiLoad: "從wiki同步數據", listC: "全選", listCl: "全消", pointC: "標記", pointAC: "全部標記", pointCl: "取消", pointACl: "全部取消" },
+	{
+		code: "en",
+		name: "English",
+		mBLanguage: "Language",
+		mBPurge: "Refresh",
+		mBFullscreen: "Fullscreen",
+		mBCFull: "Exit Fullscreen",
+		mBHide: "Hide All",
+		mTList: "Point List",
+		mTMes: "Point Information",
+		mTMyark: "My Marks",
+		mTConsole: "Console",
+		wikiSave: "Save Data to Wiki",
+		wikiLoad: "Sync Data from Wiki",
+		listC: "Select All",
+		listCl: "Deselect All",
+		pointC: "Mark",
+		pointAC: "Mark All",
+		pointCl: "Cancel",
+		pointACl: "Cancel All",
+	},
+];
+// vue
+var Counter = {
+	data() {
+		return {
+			imgUrlPrefix: typeof mw == "object" ? "" : "./resource/",
+			storageName: {
+				data: `wikiMap_${mapPackage.wikiData._wgGameName}_${mapData.dataPrefix}_Data`,
+				selected: `wikiMap_${mapPackage.wikiData._wgGameName}_${mapData.dataPrefix}_SelectedType`,
+			},
+			menuOption: {
+				show: true,
+				isFullScreen: false,
+				logo: mapData.logo,
+				searchType: "",
+				menuTabNav: 0,
+				areaOn: areasData[0]?.name,
+				nowPoint: null,
+				pointInit: true,
+			},
+			daDian: {
+				show: false,
+				init: null,
+				type: "",
+				markersData: {},
+				oldData: {},
+				newLayer: null,
+				saveSummary: "",
+				coordSet: { show: false },
+			},
+			mapSet: {
+				isPhone: false,
+				layerOn: "",
+				defaultLayer: mapData.mapLayers.find((i) => i.index == 0).name,
+				language: "zhCN",
+				menuShow: true,
+				pointLayer: false,
+				oldLSData: mapData?.oldLSData == undefined ? false : mapData?.oldLSData,
+			},
+			// pointsDatas: pointsData,
+			areasData,
+			typeDataChoose: [],
+			onchoose: {}, // 标记的点位
+			lsOnChooseBox: [], // 初次加载 已标记的点位合集
+			showMarkersBox: {}, // 选中的所有点位的Marker
+		};
+	},
+	created() {},
+	computed: {
+		// 点位信息
+		pointsDatas() {
+			let that = this;
+			let newPointsDatas = JSON.parse(JSON.stringify(pointsData));
+			let nowAreaData = areasData.find((i) => i.name == that.menuOption.areaOn) == undefined ? {} : areasData.find((i) => i.name == that.menuOption.areaOn);
+			nowAreaData = JSON.parse(JSON.stringify(nowAreaData));
+			let newBox = [];
+			// 是否只显示当前层点位
+			if (that.mapSet.pointLayer) {
+				let newObject = {};
+				$.each(newPointsDatas, function (key, itemArray) {
+					const filteredItems = [];
+					$.each(itemArray, function (index, item) {
+						if (item.layer === that.mapSet.layerOn) {
+							filteredItems.push(item);
+						}
+					});
+					if (filteredItems.length > 0) {
+						newObject[key] = filteredItems;
+					}
+				});
+				newPointsDatas = newObject;
+			}
+			if (nowAreaData?.geojson == null) return newPointsDatas;
+			// 选择了区域
+			// $.each(nowAreaData.geojson.features[0].geometry.coordinates[0], function (index, item) {
+			// 	let newPoint = mapPackage.convertLatLng({ lng: item[0], lat: item[1] }, pointsData?.version);
+			// 	newBox.push([newPoint.lng, newPoint.lat]);
+			// });
+			// nowAreaData.geojson.features[0].geometry.coordinates[0] = newBox;
+			if (nowAreaData?.geojson) {
+				let nowData = {};
+				let polyData = nowAreaData.geojson.features[0].geometry.coordinates[0];
+				$.each(newPointsDatas, function (typeIndex, typeItem) {
+					nowData[typeIndex] = [];
+					$.each(typeItem, function (index, item) {
+						let newXY = mapPackage.convertLatLng({ lat: item.point.lat, lng: item.point.lng }, item?.version);
+						if (mapPackage.isMarkerInsidePolygon(newXY, polyData)) {
+							nowData[typeIndex].push(item);
+						}
+					});
+					if (nowData[typeIndex].length == 0) delete nowData[typeIndex];
+				});
+				newPointsDatas = nowData;
+			}
+
+			return newPointsDatas;
+		},
+		// 点位种类数据
+		typeJson() {
+			let that = this;
+			let newData = originalTypeJson.data.map((item) => ({
+				...item,
+				length: that.pointsDatas?.[item.markType] ? that.pointsDatas[item.markType].length : 0,
+			}));
+			return newData;
+		},
+		// 计算选择点位数量
+		myPoints() {
+			let that = this;
+			let newBox = that.typeJson.filter((item) => item.collectible === "TRUE");
+			$.each(newBox, function (index, item) {
+				let newLength = 0;
+				$.each(Object.keys(that.onchoose[item.markType] ? that.onchoose[item.markType] : []), function (dataIndex, dataItem) {
+					if (that.pointsDatas[item.markType] ? that.pointsDatas[item.markType].find((i) => i.id == dataItem) != undefined : false) {
+						newLength++;
+					}
+				});
+				// newBox[index].chooseNum = that.onchoose?.[item.markType] ? Object.keys(that.onchoose[item.markType]).length : 0;
+				newBox[index].chooseNum = that.onchoose?.[item.markType] ? newLength : 0;
+				newBox[index].width = ((newBox[index].chooseNum / newBox[index].length) * 100).toFixed(2) + "%";
+			});
+			return newBox;
+		},
+		// 筛选
+		typeDataNow() {
+			let that = this;
+			let searthText = this.menuOption.searchType;
+			let typeData;
+			if (searthText == undefined || searthText == "") {
+				typeData = that.typeJson.reduce((newBoj, item) => {
+					// 如果当前 type 不存在，则初始化为一个空数组
+					if (!newBoj[item.type]) {
+						newBoj[item.type] = { typeBox: [], count: { all: 0, show: 0 } };
+					}
+					// 将当前对象添加到对应 type 的数组中
+					if (item.length) newBoj[item.type].count.show = newBoj[item.type].count.show + 1;
+					newBoj[item.type].count.all = newBoj[item.type].count.all + 1;
+					newBoj[item.type].typeBox.push(item);
+					return newBoj;
+				}, {});
+			} else {
+				typeData = that.typeJson.reduce((newBoj, item) => {
+					if (item.markTypeName.includes(searthText)) {
+						if (!newBoj[item.type]) {
+							newBoj[item.type] = { typeBox: [], count: { all: 0, show: 0 } };
+						}
+						if (item.length) newBoj[item.type].count.show = newBoj[item.type].count.show + 1;
+						newBoj[item.type].count.all = newBoj[item.type].count.all + 1;
+						newBoj[item.type].typeBox.push(item);
+					}
+					return newBoj;
+				}, {});
+			}
+			return typeData;
+		},
+		showPointsMarkType: function () {
+			let box = Object.keys(this.showMarkersBox);
+			return box;
+		},
+		// 编辑点位数据
+		editMarkersData: function () {
+			let that = this;
+			let markType = that.daDian.type;
+			// let oldData = pointsData[markType];
+			let oldData = JSON.parse(JSON.stringify(pointsData[markType] ? pointsData[markType] : {}));
+			let nowData = that.daDian.markersData[markType] ? that.daDian.markersData[markType] : {};
+			let newPointsData = [];
+			$.each(oldData, function (index, item) {
+				let thisPoint = item;
+				thisPoint.point = mapPackage.convertLatLng(thisPoint.point, pointsData?.version);
+				let oldPoint = Object.values(nowData).find((i) => i.id == item.id);
+				if (oldPoint) {
+					thisPoint.htmlOption = oldPoint.htmlOption;
+				} else {
+					// thisPoint.htmlOption = {
+					// 	type: "",
+					// 	text: "",
+					// };
+				}
+				newPointsData.push(thisPoint);
+			});
+			$.each(nowData, function (index, item) {
+				let thisPoint = item;
+				let ownerPoint = Object.values(oldData).find((i) => i.id == item.id);
+				if (ownerPoint) {
+					let objectIndex = newPointsData.findIndex((i) => i.id == item.id);
+					newPointsData[objectIndex] = item;
+					return;
+				}
+				thisPoint.htmlOption = item.htmlOption;
+				newPointsData.push(thisPoint);
+			});
+			return newPointsData;
+		},
+
+		// 多语言
+		languageBox() {
+			return multilingualDefault;
+		},
+		nowLanguage() {
+			let that = this;
+			let zh = multilingualDefault.find((i) => i.code == "zh-CN");
+			let nowData = multilingualDefault.find((i) => i.code == that.mapSet.language);
+			$.each(zh, function (index, item) {
+				if (!nowData?.[index]) {
+					nowData[index] = zh[index];
+				}
+			});
+			return nowData;
+		},
+	},
+	methods: {
+		// 浏览器储存缓存
+		cplSsetItem(LSName, lSContent) {
+			try {
+				localStorage.setItem(LSName, lSContent);
+			} catch (e) {
+				if (confirm(`标记点位失败\n确定导出浏览器数据 请寻求管理员帮助`)) {
+					let errData = getBrowserInfo();
+					errData.erroe = e.message;
+					saveJSONToFile(errData, `${LSName}.json`);
+				}
+			}
+		},
+		// 重绘点位
+		reDrawLayer() {
+			let that = this;
+			let nowPointType = that.showPointsMarkType;
+			that.clearAllPoints();
+			that.switchPoints({ newTypeBox: nowPointType, show: true });
+		},
+		// 构建点位
+		getPoint: function (pointData, greenIcon, opacitySet = 1) {
+			let that = this;
+			let pointC = that.nowLanguage.pointC;
+			let pointAC = that.nowLanguage.pointAC;
+			let pointCl = that.nowLanguage.pointCl;
+			let pointACl = that.nowLanguage.pointACl;
+			let pointName = that.typeJson.find((i) => i.markType == pointData.markType).markTypeName;
+			var popupContent = function (data) {
+				let text = [pointC, pointAC];
+				let layer = "";
+				let title = data.title;
+				if (data.layer != undefined && data.layer != "") {
+					layer = `【${data.layer}】`;
+				}
+				if (that.onchoose?.[data.markType]?.[data.id]) {
+					text = [pointCl, pointACl];
+				}
+				return `
+			<div class="flex-col" style="min-width:180px; font-size: 12px">
+				<div>
+					<div class="text-bold">${pointName}${layer}${title}</div>
+					<div>ID：${data.id}</div>
+					<div>lat：${pointData.point.lat} / lng：${pointData.point.lng}</div>
+				</div>
+				<div>
+				<div class="leaflet-popup-content-bubble" id="custom-button_${data.id}">${text[0]}</div>
+				<div class="leaflet-popup-content-bubble" id="custom-button_${data.id}_2">${text[1]}</div>
+				</div>
+			</div>
+			`;
+			};
+			let newXY = mapPackage.convertLatLng({ lat: pointData.point.lat, lng: pointData.point.lng }, pointData?.version);
+			let marker = L.marker([newXY.lat, newXY.lng], { icon: greenIcon })
+				.setOpacity(opacitySet)
+				.bindPopup(popupContent(pointData), { offset: [3, 50] });
+			marker.on("popupopen", () => {
+				let markType = pointData.markType;
+				let choMarker = that.showMarkersBox[markType][pointData.id];
+				// 让选择的点位在最上方
+				// markersCanvas.redraw([choMarker], true);
+				const wgGameName = mapPackage.wikiData._wgGameName;
+
+				let button = $(`#custom-button_${pointData.id}`);
+				let button2 = $(`#custom-button_${pointData.id}_2`);
+				let boole;
+				let text = [];
+				if (that.onchoose?.[markType]?.[pointData.id]) {
+					boole = false;
+				} else {
+					boole = true;
+				}
+				button.on("click", function () {
+					if (!(markType in that.onchoose)) that.onchoose[markType] = {};
+					text = boole == true ? [pointCl, pointACl] : [pointC, pointAC];
+					button.text(text[0]);
+					button2.text(text[1]);
+					that.signMarker([pointData], boole);
+					boole = !boole;
+					lSData = JSON.parse(localStorage.getItem(that.storageName.data));
+					if (lSData) {
+						lSData.data = that.onchoose;
+						// localStorage.setItem(that.storageName.data, JSON.stringify(lSData));
+						that.cplSsetItem(that.storageName.data, JSON.stringify(lSData));
+					} else {
+						lSData = {
+							data: that.onchoose,
+							self: {},
+							version: "3.0",
+						};
+						// localStorage.setItem(that.storageName.data, JSON.stringify(lSData));
+						that.cplSsetItem(that.storageName.data, JSON.stringify(lSData));
+					}
+				});
+				button2.on("click", function () {
+					text = boole == true ? [pointCl, pointACl] : [pointC, pointAC];
+					if (!confirm(`真的要${button.text()}全部【${pointName}】点位么`)) return;
+					if (!(markType in that.onchoose)) that.onchoose[markType] = {};
+					button.text(text[0]);
+					button2.text(text[1]);
+					that.signMarker(that.pointsDatas[markType], boole);
+					boole = !boole;
+					lSData = JSON.parse(localStorage.getItem(that.storageName.data));
+					if (lSData) {
+						lSData.data = that.onchoose;
+						// localStorage.setItem(that.storageName.data, JSON.stringify(lSData));
+						that.cplSsetItem(that.storageName.data, JSON.stringify(lSData));
+					} else {
+						lSData = {
+							data: that.onchoose,
+							self: {},
+							version: "3.0",
+						};
+						// localStorage.setItem(that.storageName.data, JSON.stringify(lSData));
+						that.cplSsetItem(that.storageName.data, JSON.stringify(lSData));
+					}
+				});
+			});
+			marker.on("click", () => {
+				that.markerClick(pointData);
+			});
+			return marker;
+		},
+		// 点击点位事件
+		markerClick(pointData) {
+			let that = this;
+			let layer = pointData?.layer ? pointData.layer : that.mapSet.defaultLayer;
+			if (that.mapSet.layerOn !== layer) {
+				that.chooseLayer(layer);
+			}
+			that.menuOption.menuTabNav = 1;
+			if (mapPackage.nowPoint?.id == pointData.id) return;
+			mapPackage.nowPoint = {
+				markType: pointData.markType,
+				id: pointData.id,
+			};
+			mapPackage.showMarkInfo();
+		},
+		// 切换图层
+		chooseLayer(layer) {
+			let that = this;
+			let nowLayerName = that.mapSet.layerOn;
+			if (!mapPackage.baseMaps?.[layer]) {
+				console.log("图层缺失");
+				return;
+			}
+			if (!(mapData.layerControl == true ? true : false)) return;
+			mapPackage.baseMaps[nowLayerName].remove(map);
+			mapPackage.baseMaps[layer].addTo(map);
+			that.mapSet.layerOn = layer;
+		},
+		// 获取点位个数
+		getPointSum(type) {
+			let num;
+			let show = false;
+			if (this.pointsDatas[type]) {
+				num = this.pointsDatas[type].length;
+			} else {
+				num = 0;
+			}
+			if (num != 0) show = true;
+			if (this.daDian.show == true) {
+				show = true;
+			}
+			return [num, show];
+		},
+		// 移动到指定位置
+		focusPoint(pointData, version = 0) {
+			let that = this;
+			console.log(pointData);
+			let point = pointData.point;
+			map.eachLayer(function (layer) {
+				if (layer?.pointData?.id == pointData.id) {
+					layer.openPopup();
+				}
+			});
+			let layer = pointData.layer ? pointData.layer : that.mapSet.defaultLayer;
+			that.chooseLayer(layer);
+			map.setView(point);
+		},
+		// 标记点位
+		signMarker(markerData, boole = true) {
+			let that = this;
+			let { timestamp } = mapPackage.getTimes();
+			let markerBox = [];
+			$.each(markerData, function (index, item) {
+				let choMarker = that.showMarkersBox[item.markType][item.id];
+				markerBox.push(choMarker);
+				if (boole) {
+					choMarker.setOpacity(mapPackage.iconOpacity);
+					that.onchoose[item.markType][item.id] = timestamp;
+				} else {
+					choMarker.setOpacity(1);
+					delete that.onchoose[item.markType][item.id];
+				}
+			});
+			markersCanvas.redraw(markerBox, !boole);
+		},
+		// 开关菜单
+		TypeOrderSwitch: function (type) {
+			let index = this.typeDataChoose.findIndex((i) => i == type);
+			if (index == -1) {
+				this.typeDataChoose.push(type);
+			} else {
+				this.typeDataChoose.splice(index, 1);
+			}
+		},
+		// 全选某类点位
+		checkAllType(type, boole) {
+			newTypeBox = this.typeJson.filter((i) => i.type == type).map((i) => i.markType);
+			this.switchPoints({ newTypeBox: newTypeBox, show: boole });
+		},
+		// 开关指定点位
+		switchPoints(markersData, storageData = this.onchoose) {
+			let that = this;
+			if (that.daDian.show == true) {
+				return;
+			}
+			let storageDataBox = {};
+			if (storageData) storageDataBox = Object.assign({}, ...Object.values(storageData));
+
+			// console.time("总用时：");
+			let markersContainer = [];
+			$.each(markersData.newTypeBox, function (markersIndex, markersItem) {
+				if (markersData.show) {
+					if (that.showPointsMarkType.indexOf(markersItem.toString()) !== -1) return;
+					// 转化为点位数据
+					let iconUrl = `${that.imgUrlPrefix}${that.typeJson.find((i) => i.markType == markersItem)?.icon}`;
+					iconUrl = iconUrl ? iconUrl : "https://patchwiki.biligame.com/images/ys/7/7f/eaj1pyft1pyhyd4v3164wp2nhkd7l3d.png";
+					let newIcon = mapPackage.setPointIcon(iconUrl);
+					let newIconShadow = mapPackage.setPointIcon(iconUrl, true);
+					let markersBox = {};
+					let ground = that.mapSet.defaultLayer;
+					$.each(that.pointsDatas[markersItem], function (index, item) {
+						let opacity;
+						let useicon = newIcon;
+						if (item?.layer != undefined && item?.layer != "" && item?.layer != ground) {
+							useicon = newIconShadow;
+						}
+						if (item.id in storageDataBox) {
+							that.lsOnChooseBox.push(item);
+							opacity = mapPackage.iconOpacity;
+						}
+						markersBox[item.id] = that.getPoint(item, useicon, opacity);
+					});
+					markersContainer = markersContainer.concat(Object.values(markersBox));
+					// 添加所选的点位
+					that.showMarkersBox[markersItem] = markersBox;
+				} else {
+					if (that.showPointsMarkType.indexOf(markersItem.toString()) == -1) return;
+					// 获取所有要删除的点位
+					markersContainer = markersContainer.concat(Object.values(that.showMarkersBox[markersItem]));
+					delete that.showMarkersBox[markersItem];
+				}
+			});
+			if (markersData.show) {
+				markersCanvas.addMarkers(markersContainer);
+			} else {
+				markersCanvas.removeMarkers(markersContainer, false);
+				markersCanvas.redraw();
+			}
+			if (!markEmbedType) {
+				// localStorage.setItem(that.storageName.selected, JSON.stringify(that.showPointsMarkType));
+				that.cplSsetItem(that.storageName.selected, JSON.stringify(that.showPointsMarkType));
+			}
+		},
+		switchPoint(markType) {
+			let that = this;
+			if (that.daDian.show == false) {
+				let boole = that.showPointsMarkType.indexOf(markType.toString()) == -1 ? true : false;
+				that.switchPoints({ newTypeBox: [markType], show: boole });
+			} else {
+				that.daDian.type = markType;
+				that.clearAllPoints();
+				map.pm.disableDraw();
+				that.createPoints(markType);
+			}
+		},
+		// 构建打点模式弹出框
+		setPopupContent(pointData) {
+			return `
+			<div class="flex-col" style="min-width:180px;font-size: 12px;">
+				<div>
+					<div>ID：${pointData.id}</div>
+					<div>lat / lng：${pointData.point.lat} / ${pointData.point.lng}</div>
+					<div>图层：<input type="text" name="layer" value="${pointData?.layer ? pointData?.layer : ""}"></div>
+					<div>title：<input type="text" name="title" value="${pointData?.title ? pointData?.title : ""}"></div>
+				</div>
+				<div>
+					<div class="leaflet-popup-content-bubble" id="save-button_${pointData.id}">保存</div>
+				</div>
+			</div>
+			`;
+		},
+		// 构建打点模式marker
+		setCreateMarker(pointData, newIcon) {
+			let that = this;
+			let marker = L.marker([pointData.point.lat, pointData.point.lng], {
+				icon: newIcon,
+			}).setOpacity(1);
+			marker.pointData = pointData;
+			that.createMarkerPopupBtn(marker);
+			marker.on("click", () => {
+				that.markerClick(pointData);
+			});
+			return marker;
+		},
+		// 添加打点模式popup的按钮事件
+		createMarkerPopupBtn(marker) {
+			let that = this;
+			marker.on("popupopen", () => {
+				let pointData = marker.pointData;
+				let button = $(`#save-button_${pointData.id}`);
+				button.on("click", function () {
+					let layerText = $(this).parent("div").prev("div").children().eq(2).find("input").val();
+					let titleText = $(this).parent("div").prev("div").children().eq(3).find("input").val();
+					let htmlOption = {
+						type: "edit",
+						text: "修改",
+					};
+					if (pointData?.htmlOption?.type == "create") {
+						htmlOption = {
+							type: "create",
+							text: "创建",
+						};
+					}
+					let newPointData = mapPackage.pointTemplate({
+						...pointData,
+						...{
+							layer: layerText,
+							title: titleText,
+							version: 4,
+							htmlOption: htmlOption,
+						},
+					});
+					marker.pointData = newPointData;
+					if (that.daDian.markersData?.[newPointData.markType]) {
+						that.daDian.markersData[newPointData.markType][newPointData.id] = newPointData;
+					} else {
+						that.daDian.markersData[newPointData.markType] = { [newPointData.id]: newPointData };
+					}
+					// 根据所在图层更换图标
+					let iconUrl = `${that.imgUrlPrefix}${that.typeJson.find((i) => i.markType == pointData.markType)?.icon}`;
+					iconUrl = iconUrl ? iconUrl : "https://patchwiki.biligame.com/images/ys/7/7f/eaj1pyft1pyhyd4v3164wp2nhkd7l3d.png";
+					let layer = newPointData?.layer;
+					let newIcon = mapPackage.setPointIcon(iconUrl);
+					if (that.mapSet.layerOn != layer) {
+						newIcon = mapPackage.setPointIcon(iconUrl, true);
+					}
+					marker.setIcon(newIcon);
+					marker.closePopup();
+					marker.bindPopup(that.setPopupContent(newPointData), { offset: [3, 50] });
+				});
+			});
+		},
+		// 打点模式绘制点位
+		createPoints(markType) {
+			let that = this;
+			// 转化为点位数据
+			let iconUrl = `${that.imgUrlPrefix}${that.typeJson.find((i) => i.markType == markType)?.icon}`;
+			iconUrl = iconUrl ? iconUrl : "https://patchwiki.biligame.com/images/ys/7/7f/eaj1pyft1pyhyd4v3164wp2nhkd7l3d.png";
+			let newIcon = mapPackage.setPointIcon(iconUrl);
+			let newIconShadow = mapPackage.setPointIcon(iconUrl, true);
+			let markersBox = {};
+			let ground = that.mapSet.defaultLayer;
+			let layerGroup;
+			// 删除旧点位
+			if (mapPackage.layers?.edit) {
+				mapPackage.layers.edit.remove();
+			}
+			if (!that.pointsDatas?.[markType]) return;
+			$.each(JSON.parse(JSON.stringify(that.pointsDatas[markType])), function (index, item) {
+				if (that.daDian.markersData?.[markType] && item.id in that.daDian.markersData?.[markType]) return true;
+				let useicon = newIcon;
+				if (item?.layer != undefined && item?.layer != "" && item?.layer != ground) {
+					useicon = newIconShadow;
+				}
+				item.point = mapPackage.convertLatLng(item.point, item?.version);
+				let marker = that.setCreateMarker(item, useicon);
+				marker.on("pm:edit", that.markerEditController);
+				marker.bindPopup(that.setPopupContent(item), { offset: [3, 50] });
+				that.enShowPopup(marker, item);
+				markersBox[item.id] = marker;
+			});
+			layerGroup = L.layerGroup(Object.values(markersBox)).addTo(map);
+			mapPackage.layers.edit = layerGroup;
+		},
+		// 判断点位是否选中
+		choosePoint(markType) {
+			let className = "";
+			let that = this;
+			if (that.daDian.show == true) {
+				if (that.daDian.type == markType) {
+					className = "item-active";
+					return className;
+				}
+			}
+			if (markType in this.showMarkersBox) {
+				className = "item-active";
+			}
+			return className;
+		},
+		// 菜单开关
+		menuSet(boole) {
+			this.menuOption.show = !this.menuOption.show;
+		},
+		// 菜单tab选项
+		menuTabChoose(type) {
+			this.menuOption.menuTabNav = type;
+		},
+		// 切换地区
+		areaChoose(area, ifShow = false) {
+			let that = this;
+			that.menuOption.areaOn = area;
+			let nowAreaData = JSON.parse(JSON.stringify(areasData.find((i) => i.name == area)));
+			let newBox = [];
+			if (nowAreaData.geojson == null) {
+				// that.pointsDatas = pointsData;
+				that.reDrawLayer();
+				map.fitBounds([
+					[-2100, -6000],
+					[2800, 1300],
+				]);
+				return;
+			}
+			// $.each(nowAreaData.geojson.features[0].geometry.coordinates[0], function (index, item) {
+			// 	let newPoint = mapPackage.convertLatLng({ lng: item[0], lat: item[1] }, pointsData?.version);
+			// 	newBox.push([newPoint.lng, newPoint.lat]);
+			// });
+			// nowAreaData.geojson.features[0].geometry.coordinates[0] = newBox;
+			areaS = L.geoJson(nowAreaData.geojson.features[0], {
+				style: function (feature) {
+					return { color: feature.properties.color };
+				},
+			});
+			areaS.on("pm:edit", ({ shape, layer }) => {
+				let newBox = that.transformCoordinates(layer.getLatLngs()[0]);
+				console.log(JSON.stringify(newBox));
+			});
+			map.fitBounds(areaS.getBounds());
+			if (ifShow) {
+				areaS.addTo(map);
+			} else {
+				that.reDrawLayer();
+			}
+		},
+		// 区域范围显示
+		showArea(area) {
+			this.areaChoose(area, true);
+			return;
+		},
+		// 获取点位种类名称
+		getTypeName(markType) {
+			return this.typeJson.find((i) => i.markType == markType).markTypeName;
+		},
+		// 点位数据四舍五入
+		pointRound(point) {
+			let newPoint = {
+				lat: Math.round(point.lat),
+				lng: Math.round(point.lng),
+			};
+			return newPoint;
+		},
+		// 转化区域范围格式
+		transformCoordinates(inputArray) {
+			return inputArray.map((item) => [item.lng, item.lat]);
+		},
+		// 初始化打点
+		daDianInit() {
+			let that = this;
+			// 获取所有点位id
+			if (!mapPackage.pointIdBox) {
+				mapPackage.pointIdBox = new Set(
+					Object.values(pointsData)
+						.flat()
+						.map((item) => item.id)
+				);
+			}
+			map.pm.setLang("zh");
+			let daDianData = that.daDian;
+			daDianData.init = true;
+			// 开始打点
+			map.on("pm:drawstart", ({ shape, layer }) => {
+				if (shape == "Polygon") {
+					return;
+				}
+				if (daDianData.type == "") {
+					map.pm.disableDraw();
+					alert("请选择需要打点的种类");
+					return;
+				}
+				if (shape == "Marker") {
+					let iconUrl = `${that.imgUrlPrefix}${that.typeJson.find((i) => i.markType == daDianData.type)?.icon}`;
+					iconUrl = iconUrl ? iconUrl : "https://patchwiki.biligame.com/images/ys/7/7f/eaj1pyft1pyhyd4v3164wp2nhkd7l3d.png";
+					// 判断当前是否为非地表图层
+					let customIcon = mapPackage.setPointIcon(iconUrl);
+					if (that.mapSet.layerOn != that.mapSet.defaultLayer) {
+						customIcon = mapPackage.setPointIcon(iconUrl, true);
+					}
+					map.pm.setGlobalOptions({
+						snappable: false, // 禁用吸附
+						markerStyle: {
+							icon: customIcon,
+						},
+					});
+				} else if (shape != "Marker") {
+					map.pm.setGlobalOptions({
+						snappable: true, // 启用吸附
+					});
+				}
+			});
+			map.on("pm:create", ({ shape, layer }) => {
+				// let iconUrl = layer.options.icon.options.iconUrl;
+				// let newIconShadow = mapPackage.setPointIcon(iconUrl, true);
+				// layer.setIcon(newIconShadow)
+				if (shape == "Polygon") {
+					layer.on("pm:edit", (e) => {
+						shape = e.shape;
+						layer2 = e.layer;
+						let newBox = that.transformCoordinates(layer2.getLatLngs()[0]);
+						console.log(JSON.stringify(newBox));
+					});
+				}
+				if (shape !== "Marker") return;
+				// ID查重
+				let newId = mapPackage.generateUID();
+				while (mapPackage.pointIdBox.has(newId)) {
+					newId = mapPackage.generateUID();
+				}
+				mapPackage.pointIdBox.add(newId);
+				// 构建新的点位信息
+				let markerType = that.daDian.type;
+				let newPointData = mapPackage.pointTemplate({
+					markType: markerType,
+					point: that.pointRound(layer.getLatLng()),
+					uid: mapPackage.wikiData._userId,
+					id: newId,
+					layer: that.mapSet.layerOn,
+					time: mapPackage.getTimes().timestamp,
+					version: 4,
+					htmlOption: {
+						type: "create",
+						text: "创建",
+					},
+				});
+				layer.pointData = newPointData;
+				that.createMarkerPopupBtn(layer, newPointData);
+				layer.bindPopup(that.setPopupContent(newPointData), { offset: [3, 50] });
+				layer.on("pm:edit", that.markerEditController);
+				that.enShowPopup(layer, newPointData);
+				if (that.daDian.markersData?.[markerType]) {
+					that.daDian.markersData[markerType][newId] = newPointData;
+				} else {
+					that.daDian.markersData[markerType] = { [newId]: newPointData };
+				}
+			});
+			map.on("pm:remove", function ({ layer }) {
+				let pointData = JSON.parse(JSON.stringify(layer.pointData));
+				if (!that.daDian.markersData?.[pointData.markType]) {
+					that.daDian.markersData[pointData.markType] = {};
+				}
+				if (pointData?.htmlOption?.type == "create") {
+					delete that.daDian.markersData[pointData.markType][pointData.id];
+					return;
+				}
+				pointData.htmlOption = {
+					type: "delete",
+					text: "删除",
+				};
+				that.daDian.markersData[pointData.markType][pointData.id] = pointData;
+			});
+
+			// 打点完毕禁止默认移动
+			map.on("pm:drawend", (e) => {
+				map.pm.disableGlobalDragMode();
+			});
+		},
+		// 开启打点
+		openDadian(event) {
+			let that = this;
+			let daDianData = that.daDian;
+			// if (mw.config.get("wgUserGroups").indexOf("sysop") == -1) return;
+			if (event.detail === 3 && daDianData.show == false) {
+				if (!daDianData.init) that.daDianInit();
+				that.daDian.show = true;
+				that.menuOption.menuTabNav = 0;
+				map.pm.addControls({
+					position: "bottomright",
+					drawCircleMarker: false,
+					rotateMode: false,
+					drawCircle: false,
+					drawPolyline: false,
+					drawText: false,
+
+					customControls: true,
+					positions: { edit: "", draw: "", options: "" },
+				});
+				// 关闭现显示点位
+				that.clearAllPoints();
+			}
+		},
+		// 关闭打点
+		closeDadian() {
+			let that = this;
+			that.menuOption.menuTabNav = 1;
+			that.daDian.show = false;
+			map.pm.removeControls();
+			mapPackage.layers.edit.remove();
+			that.getStorage();
+		},
+		// 移动点位禁止弹窗
+		enShowPopup(layer, pointData) {
+			let that = this;
+			layer.on("pm:dragstart", function (e) {
+				layer.closePopup();
+				layer.unbindPopup();
+			});
+			layer.on("pm:dragend", function (e) {
+				layer.bindPopup(that.setPopupContent(pointData), { offset: [3, 50] });
+			});
+		},
+		// 打点过程触发编辑点位
+		markerEditController(event) {
+			let that = this;
+			let marker = event.layer;
+			let pointData = JSON.parse(JSON.stringify(marker.pointData));
+			let newXY = that.pointRound(marker.getLatLng());
+			pointData.point = newXY;
+			if (!that.daDian.markersData?.[pointData.markType]) {
+				that.daDian.markersData[pointData.markType] = {};
+			}
+			if (pointData.htmlOption) {
+				// that.daDian.markersData[pointData.markType][pointData.id] = pointData;
+			} else {
+				pointData.htmlOption = {
+					type: "edit",
+					text: "修改",
+				};
+				mapPackage.layers.edit.removeLayer(marker);
+				marker.addTo(map);
+			}
+			marker.pointData = pointData;
+			that.daDian.markersData[pointData.markType][pointData.id] = pointData;
+			marker.bindPopup(that.setPopupContent(pointData), { offset: [3, 50] });
+		},
+		// 同步旧地图数据（删除现有数据自动刷新页面走识别旧数据
+		delNowStorage() {
+			if (confirm("是否读取老版地图数据")) {
+				localStorage.removeItem(this.storageName.selected);
+				localStorage.removeItem(this.storageName.data);
+				window.location.reload();
+				// this.wikiPurge();
+				// console.log(123);
+			}
+		},
+		// 读取缓存
+		getStorage() {
+			let that = this;
+			let lSData, lSSelectedType;
+			lSSelectedType = JSON.parse(localStorage.getItem(that.storageName.selected));
+			lSData = JSON.parse(localStorage.getItem(that.storageName.data));
+			// let oldSlData = `wiki${mapPackage.wikiData._wgGameName.toUpperCase()}${mapData.dataPrefix.replace("Data:", "")}Data,`;
+			// let oldSlSelected = `wiki${mapPackage.wikiData._wgGameName.toUpperCase()}${mapData.dataPrefix.replace("Data:", "")}SelectedType,`;
+			let oldSlSelected = mapData?.oldLSData?.[0];
+			let oldSlData = mapData?.oldLSData?.[1];
+			if (lSSelectedType) {
+			} else if (localStorage.getItem(oldSlSelected)) {
+				lSSelectedType = localStorage.getItem(oldSlSelected)?.split(",");
+			} else if (lSSelectedType == undefined) {
+				lSSelectedType = originalTypeJson.data.filter((i) => i.defaultShow == 1).map((i) => i.markType);
+			}
+			if (lSData) {
+				that.onchoose = lSData.data;
+			} else if (lSData == undefined) {
+				lSData = JSON.parse(localStorage.getItem(oldSlData));
+				that.onchoose = lSData?.data == undefined ? { data: {}, self: {}, version: "3.0" } : lSData?.data;
+			}
+			if (markEmbedType) {
+				if (embedCenter) {
+					let nowTypeJson = originalTypeJson.data.find((i) => i.markType == markEmbedType);
+					let newPoint = embedCenter.split(",");
+					newPoint = mapPackage.convertLatLng({ lng: newPoint[1], lat: newPoint[0] }, newPoint[2]);
+					let url = nowTypeJson.icon;
+					let iconSize = nowTypeJson.iconSize;
+					let iconAnchor = nowTypeJson.iconAnchor;
+					let popupAnchor = nowTypeJson.popupAnchor;
+					let customIcon;
+					if (usePresetIconStyle) {
+						customIcon = L.icon({
+							iconUrl: url,
+							iconSize: [30, 50],
+							iconAnchor: [15, 50],
+							popupAnchor: [0, -15],
+						});	
+					} else {
+						customIcon = L.icon({
+							iconUrl: url,
+							iconSize: iconSize,
+							iconAnchor: iconAnchor,
+							popupAnchor: popupAnchor,
+						});	
+					}
+					L.marker(newPoint, { icon: customIcon }).bindPopup(embedText).addTo(map);
+					map.setView(newPoint);
+				} else {
+					that.switchPoints({ newTypeBox: [markEmbedType], show: true }, lSData?.data);
+				}
+			} else {
+				that.switchPoints({ newTypeBox: lSSelectedType, show: true }, lSData?.data);
+			}
+			// 显示的点位展示对应列表
+			$.each(lSSelectedType, function (index, item) {
+				let typeName = originalTypeJson.data.find((i) => i.markType == item).type;
+				if (!that.typeDataChoose.includes(typeName)) that.typeDataChoose.push(typeName);
+			});
+		},
+		// 清除所有点位
+		clearAllPoints(conf = false) {
+			let that = this;
+			if (!conf) {
+				this.showMarkersBox = {};
+				markersCanvas.clear();
+			} else {
+				if (!confirm(`真的要隐藏全部点位么`)) return;
+				this.showMarkersBox = {};
+				markersCanvas.clear();
+				// localStorage.setItem(that.storageName.selected, JSON.stringify([]));
+				that.cplSsetItem(that.storageName.selected, JSON.stringify([]));
+			}
+		},
+		// 开启坐标显示
+		coordClick() {
+			let that = this;
+			if (that.daDian.coordSet.show) {
+				map.off("click", mapPackage.showXY);
+			} else {
+				map.on("click", mapPackage.showXY);
+			}
+			that.daDian.coordSet.show = !that.daDian.coordSet.show;
+		},
+		// 保存点位到Wiki
+		saveToWiki() {
+			let that = this;
+			let loading = function () {
+				$("body").append("<div class='loading-mask' style='position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.1);z-index:99999999'></div>");
+			};
+			let loadend = function () {
+				$(".loading-mask").remove();
+			};
+			loading();
+			if (that.daDian.saveSummary === "") {
+				alert("请填写点位保存摘要！");
+				loadend();
+				return false;
+			}
+			let markersData = JSON.parse(JSON.stringify(that.daDian.markersData));
+			console.log(markersData);
+
+			let markTypes = Object.keys(markersData);
+			let logData = {
+				success: [],
+				failed: [],
+				create: [],
+			};
+			function saveAll(index = 0) {
+				if (index >= markTypes.length) {
+					console.log("所有 markType 处理完毕");
+					return Promise.resolve();
+				}
+
+				let markType = markTypes[index];
+
+				function save(markType, retry = false) {
+					return new mw.Api()
+						.edit(mapData.dataPrefix + "/type/" + markType + "/json", function (revision) {
+							let submitData = JSON.parse(revision.content || "[]");
+							let submitText = [];
+							$.each(Object.values(markersData[markType]), function (index, item) {
+								let thisData = item;
+								let htmlOption = item.htmlOption;
+								delete item.htmlOption;
+								if (htmlOption.type == "create") {
+									submitData.push(item);
+								} else if (htmlOption.type == "edit") {
+									let thisIndex = submitData.findIndex((i) => i.id == item.id);
+									submitData[thisIndex] = item;
+								} else if (htmlOption.type == "delete") {
+									let thisIndex = submitData.findIndex((i) => i.id == item.id);
+									submitData.splice(thisIndex, 1);
+								}
+							});
+							$.each(submitData, function (i, p) {
+								submitText.push(JSON.stringify(p));
+							});
+							return {
+								text: "[" + submitText.join(",\n") + "]",
+								summary: that.saveSummary,
+								minor: true,
+								tags: "apiedit|aboutmap",
+							};
+						})
+						.then(function () {
+							logData.success.push(markType);
+							return new mw.Api()
+								.ajax(
+									{
+										action: "purge",
+										titles: mapData.dataPrefix + "/type/" + markType + "/json|" + mapData.dataPrefix + "/type/" + markType,
+									},
+									{
+										method: "post",
+									}
+								)
+								.then(function () {
+									// 刷新pointList
+								});
+						})
+						.catch(function (e) {
+							if (e === "nocreate-missing") {
+								return (
+									new mw.Api()
+										.create(
+											mapData.dataPrefix + "/type/" + markType,
+											{
+												summary: "加油！打点人",
+												tags: "apiedit|autoedit|aboutmap",
+											},
+											"{{PointGrid}}"
+										)
+										.then(function () {
+											return new mw.Api().create(
+												mapData.dataPrefix + "/type/" + markType + "/json",
+												{
+													summary: "加油！打点人",
+													contentmodel: "text",
+													tags: "apiedit|autoedit|aboutmap",
+												},
+												""
+											);
+										})
+										.then(() => {
+											// 重新调用 savePoints
+											logData.create.push(markType);
+											return save(markType, true);
+										})
+										// .then(resolve)
+										.catch(function (reject) {
+											logData.failed.push(markType);
+											console.log(`${markType}创建失败：${reject}`);
+										})
+								);
+							} else {
+								logData.failed.push(markType);
+								console.error(`${markType} 保存失败:`, e);
+							}
+						});
+				}
+				return save(markType)
+					.then(() => saveAll(index + 1))
+					.catch(() => saveAll(index + 1));
+			}
+
+			// 开始处理所有 markType
+			saveAll().then(() => {
+				that.wikiPurge("save");
+				console.log("所有操作完成");
+				console.log(`成功：${logData.success}，失败：${logData.failed}，创建：${logData.create}`);
+			});
+		},
+
+		// 全屏
+		fullScreenSwitcher() {
+			var $map = $("#app").toggleClass("fs");
+			$($map.parent()[0].tagName === "BODY" ? "#map-div" : "body").prepend($map);
+			//  禁止全屏滚动
+			if ($map.parent()[0].tagName === "BODY") {
+				$("body").css("overflow", "hidden");
+			} else {
+				$("body").css("overflow", "");
+			}
+			this.menuOption.isFullScreen = !this.menuOption.isFullScreen;
+			map.invalidateSize(false);
+		},
+
+		// 刷新页面
+		wikiPurge(type = null) {
+			var titles = [mw.config.get("wgPageName")];
+			$.each(mapData.dataList, function (i, page) {
+				titles.push(mapData.dataPrefix + "/" + page);
+			});
+			new mw.Api()
+				.post({
+					action: "purge",
+					format: "json",
+					titles: titles.join("|"),
+				})
+				.then(function () {
+					if (type == "save") alert("保存成功");
+					window.location.reload();
+				});
+		},
+
+		// 判断是否为移动设备
+		handleResize() {
+			console.log(222);
+			let that = this;
+			if (window.innerWidth < 540 && !that.mapSet.isPhone) {
+				that.mapSet.isPhone = true;
+				var pointMes = $(".point-info").addClass("point-info-isPhone");
+				$("#map-menu").after(pointMes);
+			} else if (window.innerWidth >= 540 && that.mapSet.isPhone) {
+				that.mapSet.isPhone = false;
+				var pointMes = $(".point-info").removeClass("point-info-isPhone");
+				$(".menu-list").prepend(pointMes);
+			}
+		},
+
+		// 编辑页面
+		editPointPage() {
+			let that = this;
+			if (!mapPackage.nowPoint) return;
+			var id = JSON.parse(JSON.stringify(mapPackage.nowPoint.id));
+			window.open(`/${mapPackage.wikiData._wgGameName}/${mapData?.dataPrefixPoint ? mapData.dataPrefixPoint : mapData.dataPrefix}/point/${id}?action=edit`);
+		},
+
+		// 保存数据到Wiki
+		saveUserData() {
+			let that = this;
+			let storageKey = `wiki${mapPackage.wikiData._wgGameName.toUpperCase()}${mapData.dataPrefix.replace("Data:", "")}Data`;
+			let title = `User:${mapPackage.wikiData._userId}/${storageKey}.json`;
+			new mw.Api()
+				.postWithToken("csrf", {
+					action: "edit",
+					title: title,
+					text: localStorage.getItem(that.storageName.data),
+					tags: "apiedit|aboutmap",
+					minor: 1,
+				})
+				.then(function (data) {
+					if (data && data.edit && data.edit.result === "Success") {
+						alert("数据成功保存");
+					} else {
+						alert("数据保存失败，请刷新后尝试");
+					}
+				})
+				.catch(function (e) {
+					console.log(e);
+				});
+		},
+		// 从wiki同步数据
+		loadUserData() {
+			let that = this;
+			let storageKey = `wiki${mapPackage.wikiData._wgGameName.toUpperCase()}${mapData.dataPrefix.replace("Data:", "")}Data`;
+			let title = `User:${mapPackage.wikiData._userId}/${storageKey}.json`;
+			$.get(`/${mapPackage.wikiData._wgGameName}/${title}?action=raw&ctype=text/json`)
+				.then(function (data) {
+					// localStorage.setItem(that.storageName.data, data);
+					that.cplSsetItem(that.storageName.data, data);
+					that.onchoose = JSON.parse(data).data;
+					let showData = Object.keys(that.showMarkersBox);
+					that.clearAllPoints();
+					that.switchPoints({ newTypeBox: showData, show: true });
+					alert("云端数据成功同步");
+				})
+				.catch(function (e) {
+					if (UserStatus.userInfo.mid === null){ 
+						alert("云端数据获取失败，请检查登录状态！");
+					}else{ 
+						console.log("拉取云端数据报错：",e)
+						alert("云端数据获取失败。");
+					}
+				});
+		},
+
+		// 多语言获取点位名称
+		languageMark(name, type = "mark") {
+			let that = this;
+			let nowL = that.mapSet.language;
+			newName = originalTypeJson?.language?.[type].find((i) => i.zhCN == name)?.[nowL];
+			// if ((type = "mark")) {
+			// } else if ((type = "type")) {
+			// 	newName = originalTypeJson.language[type].find((i) => i.zhCN == name)?.[nowL];
+			// }
+			return newName ? newName : name;
+		},
+	},
+	mounted() {
+		let that = this;
+		mapPackage.init(that);
+		this.handleResize();
+		window.addEventListener("resize", this.handleResize);
+		that.signMarker(that.lsOnChooseBox, true);
+		markersCanvas.redraw();
+		$("#onload").hide();
+	},
+};
+
+
+
+(window.RLQ = window.RLQ || []).push([["jquery"], function () {
+	$(function () {
+
+
+console.log(333)
+var app = Vue.createApp(Counter);
+function onload() {
+	app.mount("#app");
+	$.fn.swipe = mapPackage.swipe;
+	$("#map-div").swipe();
+}
+// onload();
+
+initData()
+getDataFun.getAreaData();
+getDataFun.getCategoryData();
+// getDataFun.getPointData(mapData.dataList, onload);
+if(markEmbedType){
+	getDataFun.getPointDataEmbed(onload);
+}else{
+	getDataFun.getPointData(mapData.dataList, onload);
+}
+
+
+	})
+}])
+</script>
+</includeonly>

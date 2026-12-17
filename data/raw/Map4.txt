@@ -1,0 +1,20 @@
+{{面包屑}}
+{{大地图导航}}
+<div class="hide" id="categoryData">{{:Data:Map4/type/json}}</div>
+<div class="hide" id="mapAreaData">
+		[
+			{"name":"提瓦特", "icon":"{{filepath:Mapicon-提瓦特.png}}", "inside":"", "geojson": null, "center": null},
+			{"name":"蒙德", "icon":"{{filepath:Mapicon-蒙德.png}}", "inside":"蒙德", "geojson": {{:Data:Map/蒙德.json}}, "center": [19.88871, 4.312327]},
+			{"name":"璃月", "icon":"{{filepath:Mapicon-璃月.png}}", "inside":"璃月", "geojson": {{:Data:Map/璃月.json}}, "center": [-23.182214, -20.965561]},
+			{"name":"雪山", "icon":"{{filepath:Mapicon-雪山.png}}", "inside":"雪山", "geojson": {{:Data:Map/雪山.json}}, "center": [2.301491, 0.448894]},
+			{"name":"稻妻", "icon":"{{filepath:Mapicon-稻妻.png}}", "inside":"稻妻", "geojson": {{:Data:Map/稻妻.json}}, "center": [-51.085105, 38.289228]},
+			{"name":"须弥", "icon":"{{filepath:Mapicon-须弥.png}}", "inside":"须弥", "geojson": {{:Data:Map/须弥.json}}, "center": [-30.771555, -56.700472]},
+			{"name":"枫丹", "icon":"{{filepath:Mapicon-枫丹.png}}", "inside":"枫丹", "geojson": {{:Data:Map/枫丹.json}}, "center": [36.936096, -85.032311]},
+			{"name":"沉玉谷", "icon":"{{filepath:Mapicon-沉玉谷.png}}", "inside":"沉玉谷", "geojson": {{:Data:Map/沉玉谷.json}}, "center": [12.621505, -41.136358]},
+			{"name":"纳塔", "icon":"{{filepath:Mapicon-纳塔.png}}", "inside":"纳塔", "geojson": {{:Data:Map/纳塔.json}}, "center": [-43.089422, -151.446557]}
+		]
+</div>
+{{#Widget:Map4/main}}
+{{#Widget:Map4/css}}
+{{#Widget:Map4/html}}
+{{#Widget:Map4/mapc}}

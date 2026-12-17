@@ -1,0 +1,20 @@
+# Local runtime data (including miHoYo cookies)
+/config/
+*.log
+.env
+.env.*
+
+# Verification output
+/tools/_shots/
+
+# Python / Node
+__pycache__/
+*.py[cod]
+node_modules/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

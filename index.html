@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>提瓦特攻略 · 原神地图与角色培养指南</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="assets/vendor/Leaflet.css">
+<link rel="stylesheet" href="css/map.css">
+<link rel="stylesheet" href="css/builds.css">
+<link rel="stylesheet" href="css/home.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">提</span>
+    <span class="brand-name">提瓦特攻略</span>
+  </div>
+  <nav class="nav">
+    <a href="#/" class="nav-link" data-page="home">首页</a>
+    <a href="#/map" class="nav-link" data-page="map">地图</a>
+    <a href="#/chars" class="nav-link" data-page="chars">角色培养</a>
+    <a href="#/account" class="nav-link" data-page="account">账号信息</a>
+  </nav>
+</header>
+
+<main id="app">
+
+  <!-- 首页 -->
+  <section id="page-home" class="page">
+    <div class="hero">
+      <h1>提瓦特攻略</h1>
+      <p class="hero-sub">原神地图探索 · 角色培养建议 · 米游社账号信息查询</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#home-map-section">浏览地图</a>
+        <a class="btn" href="#home-roster-section">角色列表</a>
+        <a class="btn" href="#home-build-section">圣遗物装备配置</a>
+      </div>
+    </div>
+
+    <!-- 首页大地图 -->
+    <section class="home-section" id="home-map-section">
+      <div class="section-head">
+        <div>
+          <h2>提瓦特大地图</h2>
+          <p>点击地图上的地区查看特产、BOSS、秘境与探索要点；支持缩放与区域跳转。</p>
+        </div>
+        <a class="btn" href="#/map">进入地图页</a>
+      </div>
+      <div class="map-layout home-map-layout">
+        <div class="map-wrap home-map-wrap">
+          <div id="home-map" aria-label="提瓦特大地图"></div>
+        </div>
+        <aside id="home-region-panel" class="region-panel">
+          <div class="region-panel-empty">点击地图上的任意地区查看攻略资料</div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 首页角色列表（头像） -->
+    <section class="home-section" id="home-roster-section">
+      <div class="section-head">
+        <div>
+          <h2>角色列表</h2>
+          <p id="home-roster-desc">全部角色的头像与定位速查，点击任意角色查看培养建议。</p>
+        </div>
+        <a class="btn" href="#/chars">进入角色培养页</a>
+      </div>
+      <div class="home-roster-controls">
+        <input id="home-char-search" type="search" placeholder="搜索角色名…" autocomplete="off">
+        <div id="home-char-filters" class="chip-row"></div>
+      </div>
+      <div id="home-char-grid" class="home-roster-grid"></div>
+      <p id="home-roster-empty" class="msg msg-info hidden">没有匹配的角色，换个筛选条件试试。</p>
+    </section>
+
+    <!-- 首页圣遗物装备配置 -->
+    <section class="home-section" id="home-build-section">
+      <div class="section-head">
+        <div>
+          <h2>圣遗物装备配置</h2>
+          <p>选择角色查看武器、圣遗物套装、主副词条与配队方案。</p>
+        </div>
+        <a class="btn" href="#/chars">查看全部培养建议</a>
+      </div>
+      <div class="home-build-picker">
+        <label for="home-build-char">选择角色</label>
+        <select id="home-build-char" aria-label="选择角色"></select>
+      </div>
+      <div id="home-build-body" class="build-body"></div>
+    </section>
+
+    <p class="home-note">本站为本地运行的单页网站，数据仅供参考；账号信息通过米游社接口尽力获取，详见「账号信息」页说明。</p>
+  </section>
+
+  <!-- 地图页 -->
+  <section id="page-map" class="page">
+    <div class="page-head">
+      <h2>提瓦特地图</h2>
+      <p>点击地图上的地区查看特产、BOSS 与探索要点。</p>
+    </div>
+    <div class="map-layout">
+      <div class="map-wrap">
+        <div id="teyvat-map" aria-label="提瓦特地图"></div>
+      </div>
+      <aside id="region-panel" class="region-panel">
+        <div class="region-panel-empty">点击地图上的任意地区查看攻略资料</div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 角色培养页 -->
+  <section id="page-chars" class="page">
+    <div class="page-head">
+      <h2>角色培养建议</h2>
+      <p>武器、圣遗物与天赋升级优先级一网打尽。</p>
+    </div>
+    <div class="chars-controls">
+      <input id="char-search" type="search" placeholder="搜索角色名…" autocomplete="off">
+      <div id="char-element-filter" class="chip-row"></div>
+      <select id="char-role-filter">
+        <option value="">全部定位</option>
+        <option value="主C">主C</option>
+        <option value="副C">副C</option>
+        <option value="辅助">辅助</option>
+        <option value="奶妈">奶妈</option>
+      </select>
+    </div>
+    <div id="char-grid" class="char-grid"></div>
+    <div id="char-detail" class="char-detail hidden"></div>
+  </section>
+
+  <!-- 账号信息页 -->
+  <section id="page-account" class="page">
+    <div class="page-head">
+      <h2>米游社账号信息</h2>
+      <p>输入 UID 查询个人资料；粘贴米游社 Cookie 可尝试获取角色列表（详见下方说明）。</p>
+    </div>
+    <div class="account-form">
+      <label>米游社 UID
+        <input id="acct-uid" type="text" placeholder="例如 123456789" autocomplete="off">
+      </label>
+      <label>米游社 Cookie（可选）
+        <textarea id="acct-cookie" rows="2" placeholder="从已登录的 bbs.miyoushe.com 控制台 document.cookie 复制，粘贴 account_id=...; ltoken=... 等"></textarea>
+      </label>
+      <div class="account-actions">
+        <button id="acct-submit" class="btn btn-primary">查询</button>
+        <button id="acct-clear" class="btn">清空</button>
+      </div>
+      <p class="account-hint">
+        说明：个人资料走米游社 getUserFullInfo 接口；角色列表需登录态，可能触发安全验证。
+        Cookie 仅保存在本机 server.py 的 config 目录，并仅用于向米游社接口发起查询。
+      </p>
+    </div>
+    <div id="account-result" class="account-result"></div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <p>提瓦特攻略 · 本地单页网站 · 数据仅供参考，以游戏内实际为准</p>
+</footer>
+
+<script src="assets/vendor/Leaflet.js"></script>
+<script src="assets/vendor/Proj4.js"></script>
+<script src="data/map-regions.js"></script>
+<script src="js/regions.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/builds.js"></script>
+<script src="js/chars.js"></script>
+<script src="js/home.js"></script>
+<script src="js/main.js"></script>
+<script src="js/map-core.js?v=4"></script>
+<script src="js/map.js"></script>
+<script src="js/account.js"></script>
+</body>
+</html>

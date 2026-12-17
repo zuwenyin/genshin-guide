@@ -1,0 +1,800 @@
+/* css/builds.css — 圣遗物配装面板样式（对应 js/builds.js 的 renderHtml / renderSlotsHtml）
+ * 所有选择器均以 .build- 为前缀，不依赖父容器结构，可单独使用。
+ * 颜色取自 css/style.css 的 CSS 变量，未定义时使用同值兜底。
+ */
+
+/* ============ 根面板 ============ */
+.build-panel {
+  --build-el: var(--gold, #d4a75a);
+  --build-panel-bg: var(--panel, #1a2129);
+  --build-panel-bg2: #151b22;
+  --build-panel-line: var(--line, #2c3947);
+  --build-panel-line-soft: rgba(44, 57, 71, 0.7);
+  --build-panel-text: var(--text, #e8e2d5);
+  --build-panel-dim: var(--text-dim, #9aa7b3);
+  --build-panel-gold: var(--gold, #d4a75a);
+  --build-panel-gold-soft: var(--gold-soft, rgba(212, 167, 90, 0.16));
+  --build-panel-danger: var(--danger, #d96a4a);
+  --build-panel-ok: var(--ok, #6fbf8e);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  color: var(--build-panel-text);
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(212, 167, 90, 0.07), transparent 55%),
+    linear-gradient(180deg, var(--build-panel-bg) 0%, var(--build-panel-bg2) 100%);
+  border: 1px solid var(--build-panel-line);
+  border-radius: var(--radius, 12px);
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: left;
+}
+
+.build-panel,
+.build-panel * {
+  box-sizing: border-box;
+}
+
+.build-panel.element-风 { --build-el: #74c2a0; }
+.build-panel.element-岩 { --build-el: #d4a75a; }
+.build-panel.element-雷 { --build-el: #b07fd6; }
+.build-panel.element-草 { --build-el: #6fbf6f; }
+.build-panel.element-水 { --build-el: #4fc3f1; }
+.build-panel.element-火 { --build-el: #e8836a; }
+.build-panel.element-冰 { --build-el: #9ed8ec; }
+
+.build-panel-error {
+  padding: 16px;
+}
+
+/* ============ 头部 ============ */
+.build-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.build-head-avatar {
+  position: relative;
+  flex: 0 0 76px;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--panel-2, #212a34);
+  border: 2px solid var(--build-el);
+  box-shadow: 0 0 0 4px rgba(212, 167, 90, 0.1), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.build-avatar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.build-avatar-fallback {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--build-el);
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.12), transparent 62%),
+    var(--panel-2, #212a34);
+}
+
+.build-avatar-fallback.build-avatar-on {
+  display: flex;
+}
+
+.build-head-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.build-name {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--build-panel-text);
+  line-height: 1.3;
+}
+
+.build-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.build-meta-item {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--build-panel-dim);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--build-panel-line);
+  white-space: nowrap;
+}
+
+.build-meta-element {
+  color: var(--build-el);
+  border-color: var(--build-el);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.build-meta-role {
+  color: #f0d7a6;
+  border-color: rgba(212, 167, 90, 0.42);
+  background: var(--build-panel-gold-soft);
+}
+
+.build-meta-weapon {
+  color: var(--build-panel-text);
+  opacity: 0.82;
+}
+
+.build-meta-stars {
+  color: var(--build-panel-gold);
+  border-color: rgba(212, 167, 90, 0.35);
+  background: var(--build-panel-gold-soft);
+  letter-spacing: 1px;
+}
+
+/* ============ 警告 ============ */
+.build-warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.build-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #f3c2b3;
+  background: rgba(217, 106, 74, 0.1);
+  border: 1px solid rgba(217, 106, 74, 0.32);
+  border-left: 3px solid var(--build-panel-danger);
+  border-radius: 8px;
+}
+
+.build-warn-band {
+  flex: 0 0 auto;
+  font-weight: 700;
+  color: #ffd9cc;
+}
+
+.build-warn-text {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+/* ============ 通用区块 ============ */
+.build-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  background: rgba(9, 13, 17, 0.34);
+  border: 1px solid var(--build-panel-line-soft);
+  border-radius: 10px;
+}
+
+.build-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--build-panel-gold);
+  line-height: 1.4;
+}
+
+.build-section-title::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--build-panel-gold), rgba(212, 167, 90, 0.4));
+}
+
+.build-empty {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--build-panel-dim);
+  line-height: 1.6;
+}
+
+/* 各区块的细微差异（语义修饰类） */
+.build-section-slots,
+.build-section-sets {
+  gap: 9px;
+}
+
+.build-section-substats,
+.build-section-weapons,
+.build-section-teams {
+  gap: 8px;
+}
+
+.build-section-tip {
+  background: rgba(212, 167, 90, 0.055);
+  border-color: rgba(212, 167, 90, 0.28);
+}
+
+/* ============ A. 五件位 ============ */
+.build-slots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.build-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(0, 0, 0, 0.12));
+  border: 1px solid var(--build-panel-line);
+  border-top: 2px solid var(--build-panel-gold);
+  border-top-color: var(--build-el);
+  border-radius: 9px;
+  transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease;
+}
+
+.build-slot:hover {
+  border-color: rgba(212, 167, 90, 0.55);
+  border-top-color: var(--build-el);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(0, 0, 0, 0.1));
+  transform: translateY(-1px);
+}
+
+.build-slot-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--build-panel-gold);
+  background: var(--build-panel-gold-soft);
+  border: 1px solid rgba(212, 167, 90, 0.38);
+}
+
+.build-slot-goblet .build-slot-glyph,
+.build-slot-circlet .build-slot-glyph,
+.build-slot-sands .build-slot-glyph {
+  color: var(--build-el);
+  border-color: var(--build-el);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.build-slot-label {
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  color: var(--build-panel-dim);
+}
+
+.build-main {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--build-panel-text);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.build-alt {
+  font-size: 12px;
+  color: var(--build-panel-dim);
+  line-height: 1.55;
+  word-break: break-word;
+}
+
+.build-alt-item {
+  color: var(--build-panel-text);
+}
+
+.build-alt-sep {
+  color: rgba(154, 167, 179, 0.55);
+}
+
+.build-slot-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 2px;
+}
+
+/* ============ 徽标 ============ */
+.build-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.build-badge-main {
+  color: var(--build-panel-gold);
+  background: var(--build-panel-gold-soft);
+  border-color: rgba(212, 167, 90, 0.4);
+}
+
+.build-badge-alt {
+  color: var(--build-panel-dim);
+  background: rgba(154, 167, 179, 0.12);
+  border-color: rgba(154, 167, 179, 0.25);
+}
+
+.build-badge-fixed {
+  color: var(--build-panel-ok);
+  background: rgba(111, 191, 142, 0.13);
+  border-color: rgba(111, 191, 142, 0.35);
+}
+
+.build-badge-2 {
+  color: #8fd7f5;
+  background: rgba(79, 195, 241, 0.12);
+  border-color: rgba(79, 195, 241, 0.32);
+}
+
+.build-badge-4 {
+  color: var(--build-panel-gold);
+  background: var(--build-panel-gold-soft);
+  border-color: rgba(212, 167, 90, 0.42);
+}
+
+.build-badge-warn {
+  color: #f0a48e;
+  background: rgba(217, 106, 74, 0.14);
+  border-color: rgba(217, 106, 74, 0.4);
+}
+
+/* ============ B. 套装推荐 ============ */
+.build-sets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.build-set {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.028);
+  border: 1px solid var(--build-panel-line);
+  border-radius: 9px;
+}
+
+.build-set:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.build-set-unknown {
+  border-color: rgba(217, 106, 74, 0.42);
+  background: rgba(217, 106, 74, 0.055);
+}
+
+.build-set-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.build-set-raw {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 1px 7px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--build-panel-dim);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--build-panel-line);
+  border-radius: 6px;
+  word-break: break-word;
+}
+
+.build-set-combo {
+  font-size: 12px;
+  color: var(--build-panel-gold);
+  line-height: 1.6;
+}
+
+.build-set-part {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.build-set-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--build-panel-text);
+  line-height: 1.4;
+}
+
+.build-set-pieces {
+  font-size: 12px;
+  color: var(--build-panel-dim);
+}
+
+.build-bonus {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-left: 8px;
+  border-left: 2px solid rgba(212, 167, 90, 0.32);
+}
+
+.build-bonus-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.build-bonus-tag {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  margin-top: 1px;
+  font-size: 11px;
+  line-height: 1.5;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.build-bonus-tag-2 {
+  color: var(--build-panel-gold);
+  background: var(--build-panel-gold-soft);
+}
+
+.build-bonus-tag-4 {
+  color: #15202a;
+  background: var(--build-panel-gold);
+  font-weight: 700;
+}
+
+.build-bonus-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--build-panel-text);
+  word-break: break-word;
+}
+
+.build-set-note {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--build-panel-dim);
+}
+
+.build-set-unknown-part {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #f0a48e;
+  word-break: break-word;
+}
+
+.build-set-warn {
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #f3c2b3;
+  background: rgba(217, 106, 74, 0.1);
+  border-left: 3px solid var(--build-panel-danger);
+  border-radius: 0 6px 6px 0;
+}
+
+/* ============ 双列布局 ============ */
+.build-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+
+/* ============ C. 副词条优先级 ============ */
+.build-substats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.build-sub-priority {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.build-subchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 3px 4px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--build-panel-text);
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--build-panel-line);
+  border-radius: 999px;
+}
+
+.build-sub-priority > .build-subchip:first-child {
+  color: var(--build-panel-gold);
+  background: var(--build-panel-gold-soft);
+  border-color: rgba(212, 167, 90, 0.5);
+}
+
+.build-subrank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--build-panel-gold);
+  background: rgba(0, 0, 0, 0.32);
+}
+
+.build-substat {
+  white-space: nowrap;
+}
+
+.build-subarrow {
+  list-style: none;
+  padding: 0 1px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--build-panel-gold);
+  opacity: 0.8;
+}
+
+.build-subnote {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--build-panel-dim);
+  word-break: break-word;
+}
+
+/* ============ D. 推荐武器 ============ */
+.build-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.build-weapon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 4px;
+  padding: 6px 9px;
+  font-size: 13px;
+  line-height: 1.55;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--build-panel-line-soft);
+  border-radius: 8px;
+  word-break: break-word;
+}
+
+.build-weapon-name {
+  font-weight: 600;
+  color: var(--build-panel-text);
+  white-space: nowrap;
+}
+
+.build-weapon-sep {
+  color: var(--build-panel-gold);
+}
+
+.build-weapon-note {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--build-panel-dim);
+}
+
+/* ============ E. 推荐配队 ============ */
+.build-team {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--build-panel-line-soft);
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.build-team-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--build-panel-gold);
+}
+
+.build-team-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.build-team-member {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--build-panel-text);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--build-panel-line);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+/* ============ F. 培养提示 ============ */
+.build-tip {
+  position: relative;
+  margin: 0;
+  padding: 9px 11px 9px 40px;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--build-panel-text);
+  background: rgba(212, 167, 90, 0.07);
+  border: 1px dashed rgba(212, 167, 90, 0.36);
+  border-radius: 8px;
+  word-break: break-word;
+}
+
+.build-tip::before {
+  content: "提示";
+  position: absolute;
+  top: 9px;
+  left: 10px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.7;
+  color: #15202a;
+  background: var(--build-panel-gold);
+  border-radius: 4px;
+}
+
+/* 列表语义修饰 + 固定槽位（生之花 / 死之羽）底纹 */
+.build-list.build-weapons,
+.build-list.build-teams {
+  gap: 6px;
+}
+
+.build-slot-flower,
+.build-slot-plume {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(0, 0, 0, 0.12));
+}
+
+/* ============ 响应式 ============ */
+@media (max-width: 860px) {
+  .build-panel {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .build-slots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .build-slot-circlet {
+    grid-column: 1 / -1;
+  }
+
+  .build-sets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .build-set:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+
+  .build-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+
+@media (max-width: 520px) {
+  .build-slots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .build-slot-circlet {
+    grid-column: auto;
+  }
+
+  .build-head {
+    gap: 10px;
+  }
+
+  .build-head-avatar {
+    flex-basis: 62px;
+    width: 62px;
+    height: 62px;
+  }
+
+  .build-avatar-fallback {
+    font-size: 24px;
+  }
+
+  .build-name {
+    font-size: 18px;
+  }
+
+  .build-section {
+    padding: 10px 11px;
+  }
+
+  .build-tip {
+    padding: 9px 10px 9px 11px;
+  }
+
+  .build-tip::before {
+    position: static;
+    display: inline-block;
+    margin-right: 6px;
+    vertical-align: 1px;
+  }
+}
+
+/* 减少动态偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .build-slot {
+    transition: none;
+  }
+
+  .build-slot:hover {
+    transform: none;
+  }
+}

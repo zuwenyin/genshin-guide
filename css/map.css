@@ -1,0 +1,134 @@
+/* 真实地图页（Leaflet） */
+.map-wrap {
+  position: relative;
+  min-height: 620px;
+  height: 78vh;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line, #26303a);
+  background: #1b2234;
+}
+
+#teyvat-map {
+  position: absolute;
+  inset: 0;
+  background: #1b2234;
+}
+
+/* 区域多边形 */
+.region-poly {
+  stroke-linejoin: round;
+  transition: fill-opacity 0.15s ease;
+}
+.region-poly:hover {
+  fill-opacity: 0.34 !important;
+  stroke-width: 3;
+}
+.region-poly.selected {
+  fill-opacity: 0.4 !important;
+  stroke-width: 3.5;
+}
+
+/* Leaflet 暗色适配 */
+.leaflet-container {
+  background: #1b2234;
+  font-family: inherit;
+}
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  background: #1b2733;
+  color: #e8e4d8;
+  border-bottom: 1px solid #2c3a48;
+}
+.leaflet-bar a:hover {
+  background: #24344a;
+}
+.leaflet-control-zoom-in,
+.leaflet-control-zoom-out {
+  font-size: 18px;
+}
+.leaflet-tooltip.region-tip {
+  background: rgba(16, 20, 24, 0.92);
+  border: 1px solid #3a4a5a;
+  color: #f5f0e6;
+  font-size: 13px;
+  padding: 3px 8px;
+  box-shadow: none;
+}
+.leaflet-tooltip.region-tip::before {
+  border-top-color: rgba(16, 20, 24, 0.92);
+}
+
+/* 地区快捷跳转条 */
+.region-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+/* 快捷条由 map-core.js 插在 .map-wrap 之前，跨整行显示 */
+.map-layout > .region-jump {
+  grid-column: 1 / -1;
+}
+.region-jump button {
+  border: 1px solid #2c3a48;
+  background: #161f29;
+  color: #cfd8e3;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.region-jump button:hover {
+  border-color: var(--accent, #d4a75a);
+  color: #f5f0e6;
+}
+.region-jump button.active {
+  background: var(--accent, #d4a75a);
+  border-color: var(--accent, #d4a75a);
+  color: #101418;
+  font-weight: 600;
+}
+
+/* 面板内容 */
+.region-panel h3 {
+  margin: 0 0 6px;
+}
+.region-tag {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+.panel-kv {
+  margin: 10px 0;
+}
+.panel-kv dt {
+  font-size: 12px;
+  color: #8fa1b5;
+  margin-top: 8px;
+}
+.panel-kv dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.panel-tips {
+  margin: 10px 0 0;
+  padding-left: 18px;
+}
+.panel-tips li {
+  margin: 4px 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.panel-note {
+  font-size: 12.5px;
+  color: #8fa1b5;
+  margin-top: 14px;
+  border-top: 1px dashed #2c3a48;
+  padding-top: 10px;
+}

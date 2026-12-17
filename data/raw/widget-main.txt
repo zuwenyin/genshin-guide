@@ -1,0 +1,125 @@
+﻿<script>
+// 地图数据
+window.mapData = {
+	zoom: 6,
+	maxZoom: 8,
+	minZoom: 4,
+	layerControl: true,
+	oldLSData: ["wikiYSMapSelectedType", "wikiYSMapData"],
+	center: [-7429, -6194],
+	maxBounds: [
+		[-256 * 60, -256 * 60],
+		[256 * 60, 256 * 60],
+	],
+	logo: "https://patchwiki.biligame.com/resources/assets/images/logo/logo_ys.png?t=2021052411&v=41",
+	mapBG: "#1b2234", // 地图背景色
+	dataPrefix: "Data:Map4",
+	dataPrefixPoint: "Data:Map",
+	dataList: ["point.json","point2.json","point3.json","point4.json","point5.json","point6.json"],
+	// 图层数据
+	mapLayers: [
+		{
+			name: "A5",
+			index: 5,
+			layerOption: {
+				tileUrl: "https://wiki-dev-patch-oss.oss-cn-hangzhou.aliyuncs.com/res/ys/map-7.0/tiles-A5/{z}/tile-{x}_{y}.png",
+				myBounds: { x1: 8, x2: 8, y1: 8, y2: 8 },
+			},
+		},
+		{
+			name: "A4",
+			index: 4,
+			layerOption: {
+				tileUrl: "https://wiki-dev-patch-oss.oss-cn-hangzhou.aliyuncs.com/res/ys/map-7.0/tiles-A4/{z}/tile-{x}_{y}.png",
+				myBounds: { x1: 8, x2: 8, y1: 8, y2: 8 },
+			},
+		},
+		{
+			name: "A3",
+			index: 3,
+			layerOption: {
+				tileUrl: "https://wiki-dev-patch-oss.oss-cn-hangzhou.aliyuncs.com/res/ys/map-7.0/tiles-A3/{z}/tile-{x}_{y}.png",
+				myBounds: { x1: 8, x2: 8, y1: 8, y2: 8 },
+			},
+		},
+		{
+			name: "A2",
+			index: 2,
+			layerOption: {
+				tileUrl: "https://wiki-dev-patch-oss.oss-cn-hangzhou.aliyuncs.com/res/ys/map-7.2/tiles-A2/{z}/tile-{x}_{y}.png",
+				myBounds: { x1: 8, x2: 8, y1: 8, y2: 8 },
+			},
+		},
+		{
+			name: "A1",
+			index: 1,
+			layerOption: {
+				tileUrl: "https://wiki-dev-patch-oss.oss-cn-hangzhou.aliyuncs.com/res/ys/map-7.2/tiles-A1/{z}/tile-{x}_{y}.png",
+				myBounds: { x1: 8, x2: 8, y1: 8, y2: 8 },
+			},
+		},
+		{
+			name: "G",
+			index: 0,
+			layerOption: {
+				tileUrl: "https://wiki-dev-patch-oss.oss-cn-hangzhou.aliyuncs.com/res/ys/map-7.2/tiles-G/{z}/tile-{x}_{y}.png",
+				myBounds: { x1: 8, x2: 8, y1: 8, y2: 8 },
+			},
+		},
+		{
+			name: "B1",
+			index: -1,
+			layerOption: {
+				tileUrl: "https://wiki-dev-patch-oss.oss-cn-hangzhou.aliyuncs.com/res/ys/map-7.2/tiles-B1/{z}/tile-{x}_{y}.png",
+				myBounds: { x1: 8, x2: 8, y1: 8, y2: 8 },
+			},
+		},
+		{
+			name: "B2",
+			index: -2,
+			layerOption: {
+				tileUrl: "https://wiki-dev-patch-oss.oss-cn-hangzhou.aliyuncs.com/res/ys/map-7.2/tiles-B2/{z}/tile-{x}_{y}.png",
+				myBounds: { x1: 8, x2: 8, y1: 8, y2: 8 },
+			},
+		},
+		{
+			name: "B3",
+			index: -3,
+			layerOption: {
+				tileUrl: "https://wiki-dev-patch-oss.oss-cn-hangzhou.aliyuncs.com/res/ys/map-7.2/tiles-B3/{z}/tile-{x}_{y}.png",
+				myBounds: { x1: 8, x2: 8, y1: 8, y2: 8 },
+			},
+		},
+		{
+			name: "B4",
+			index: -4,
+			layerOption: {
+				tileUrl: "https://wiki-dev-patch-oss.oss-cn-hangzhou.aliyuncs.com/res/ys/map-5.2-2/tiles-B4/{z}/tile-{x}_{y}.png",
+				myBounds: { x1: 8, x2: 8, y1: 8, y2: 8 },
+			},
+		},
+		{
+			name: "B5",
+			index: -5,
+			layerOption: {
+				tileUrl: "https://wiki-dev-patch-oss.oss-cn-hangzhou.aliyuncs.com/res/ys/map-5.2-2/tiles-B5/{z}/tile-{x}_{y}.png",
+				myBounds: { x1: 8, x2: 8, y1: 8, y2: 8 },
+			},
+		},
+		{
+			name: "B6",
+			index: -6,
+			layerOption: {
+				tileUrl: "https://wiki-dev-patch-oss.oss-cn-hangzhou.aliyuncs.com/res/ys/lsmap-4.6-2/tiles-B6/{z}/tile-{x}_{y}.png",
+			},
+		},
+		{
+			name: "B7",
+			index: -7,
+			layerOption: {
+				tileUrl: "https://wiki-dev-patch-oss.oss-cn-hangzhou.aliyuncs.com/res/ys/lsmap-4.6-2/tiles-B7/{z}/tile-{x}_{y}.png",
+			},
+		},
+	],
+};
+</script>
